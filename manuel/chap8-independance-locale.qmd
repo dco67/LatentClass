@@ -1,0 +1,509 @@
+# Évaluer l'indépendance locale et l'ajustement
+
+L'indépendance locale a été introduite dès les premiers chapitres parce qu'elle constitue l'une des hypothèses structurantes de la LCA classique. Une fois la classe latente prise en compte, les indicateurs sont supposés suffisamment indépendants les uns des autres.
+
+Jusqu'ici, cette hypothèse nous a surtout permis de construire le modèle. Nous allons maintenant la traiter comme une **question empirique** : la solution retenue reproduit-elle suffisamment bien les associations observées entre les indicateurs, ou certaines dépendances demeurent-elles inexpliquées?
+
+LatentClass permet d'aborder cette question de deux façons complémentaires : par les **résidus des profils de réponse** et par les **associations résiduelles bivariées**. Ces diagnostics ne servent pas à chercher une perfection impossible. Ils servent à localiser les endroits où le modèle représente moins bien les données et à déterminer si ces écarts remettent en question l'interprétation de la solution.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir expliquer ce que signifie une violation de l'indépendance locale, interpréter les fréquences observées et attendues des profils de réponse, lire un résidu standardisé, comprendre le rôle des associations résiduelles bivariées et utiliser ces diagnostics conjointement sans transformer un seuil numérique en verdict automatique.
+:::
+
+## Revenir au principe d'indépendance locale
+
+Pour une classe $c$, l'hypothèse d'indépendance locale permet d'écrire
+
+$$
+P(Y_1=y_1,\ldots,Y_J=y_J\mid C=c)
+=
+\prod_{j=1}^{J}
+P(Y_j=y_j\mid C=c).
+$$
+
+Cette équation signifie que, **conditionnellement à la classe**, aucune association supplémentaire entre les indicateurs n'est nécessaire pour calculer la probabilité d'un profil complet.
+
+Dans l'ensemble de la population, les indicateurs peuvent être fortement associés. C'est même souvent cette association que la variable latente cherche à expliquer.
+
+La question diagnostique est donc la suivante :
+
+> Une fois les classes introduites, reste-t-il entre certains indicateurs une structure systématique que le modèle ne représente pas?
+
+Si oui, l'indépendance locale est imparfaite.
+
+## Une dépendance résiduelle
+
+Imaginons deux questions :
+
+- « Je révise mes notes après chaque cours »;
+- « Je relis mes notes chaque semaine ».
+
+Même après avoir distingué plusieurs profils généraux d'habitudes d'étude, ces deux réponses peuvent demeurer fortement associées parce qu'elles décrivent des comportements très semblables.
+
+La classe latente explique peut-être une grande partie de leur association, mais pas nécessairement toute.
+
+Cette association restante est une forme de **dépendance locale résiduelle**.
+
+Elle peut apparaître pour plusieurs raisons : contenu très proche de deux items, formulation commune, effet de méthode, relation causale directe entre deux comportements, dimension latente supplémentaire ou structure de classes insuffisante.
+
+Le diagnostic peut révéler qu'une dépendance existe. Il ne permet pas, à lui seul, d'en déterminer la cause.
+
+## Pourquoi cette hypothèse est-elle importante?
+
+Si l'indépendance locale est fortement violée, le modèle peut utiliser les classes pour compenser une structure qu'il n'est pas autorisé à représenter autrement.
+
+Par exemple, deux indicateurs très liés peuvent contribuer à faire apparaître une classe supplémentaire simplement parce que le modèle tente d'absorber leur dépendance résiduelle.
+
+Les probabilités conditionnelles peuvent également être affectées, tout comme les proportions et la classification.
+
+Cela ne signifie pas qu'une dépendance locale mineure détruit automatiquement toute la solution. Les modèles statistiques sont des approximations. La question pertinente est plutôt :
+
+> Les écarts sont-ils suffisamment importants, systématiques et substantiellement significatifs pour modifier notre confiance dans le modèle?
+
+## L'ajustement global et l'ajustement local
+
+Les statistiques globales d'ajustement résument l'écart entre le modèle et l'ensemble des données.
+
+Parmi les statistiques techniques de LatentClass figurent notamment $G^2$ et $X^2$.
+
+Le rapport de vraisemblance peut être exprimé sous la forme
+
+$$
+G^2
+=
+2\sum_s
+O_s
+\log\left(\frac{O_s}{E_s}\right),
+$$
+
+où $O_s$ représente la fréquence observée d'un profil de réponse $s$ et $E_s$ sa fréquence attendue selon le modèle.
+
+La statistique de Pearson peut s'écrire
+
+$$
+X^2
+=
+\sum_s
+\frac{(O_s-E_s)^2}{E_s}.
+$$
+
+Ces statistiques agrègent les écarts sur les profils.
+
+Elles peuvent indiquer qu'un modèle reproduit plus ou moins bien la distribution globale, mais elles ne montrent pas nécessairement **où** se trouvent les problèmes.
+
+Les diagnostics locaux complètent cette information en identifiant certains profils ou certaines paires d'indicateurs qui contribuent particulièrement aux écarts.
+
+## Les profils de réponse observés et attendus
+
+Considérons quatre indicateurs binaires. Un profil possible est
+
+$$
+(1,1,0,1).
+$$
+
+Dans l'échantillon, ce profil peut avoir été observé 42 fois.
+
+Le modèle retenu, à partir de ses proportions de classes et de ses probabilités conditionnelles, peut prévoir qu'il devrait apparaître environ 27 fois.
+
+Nous avons alors
+
+$$
+O=42
+$$
+
+et
+
+$$
+E=27.
+$$
+
+Le modèle **sous-estime** la fréquence de ce profil.
+
+Pour un autre profil, on pourrait observer
+
+$$
+O=12
+$$
+
+alors que le modèle prévoit
+
+$$
+E=25.
+$$
+
+Cette fois, le modèle **surestime** sa fréquence.
+
+L'écart brut $O-E$ est informatif, mais sa signification dépend de la fréquence attendue. Un écart de 10 n'a pas la même importance lorsque 500 observations sont attendues que lorsque seulement 15 le sont.
+
+C'est pourquoi on utilise des résidus standardisés.
+
+## Les résidus de profils
+
+Un résidu standardisé met l'écart observé-attendu sur une échelle permettant de mieux repérer les écarts inhabituels.
+
+![Résidus des patterns de réponse pour un modèle réel, dans l'onglet Indépendance locale de LatentClass. Dans cet exemple, aucun résidu ne dépasse le repère de 1,96, ce qui correspond au cas où les diagnostics ne soulèvent pas d'inquiétude particulière.](images/chap8-residus-patterns.png){#fig-residus-patterns fig-align="center" width="80%"}
+
+Conceptuellement, il prend une forme du type
+
+$$
+z_s
+=
+\frac{O_s-E_s}
+{\text{erreur-type de }(O_s-E_s)}.
+$$
+
+La formule exacte dépend de la procédure utilisée, mais l'interprétation générale est stable.
+
+Un résidu proche de 0 signifie que le profil est reproduit assez fidèlement.
+
+Un résidu positif indique que le profil est **plus fréquent dans les données que le modèle ne le prévoit**.
+
+Un résidu négatif indique qu'il est **moins fréquent que prévu**.
+
+La valeur absolue indique l'ampleur standardisée de l'écart.
+
+## Le repère de 1,96
+
+Une valeur de
+
+$$
+|z|>1.96
+$$
+
+est souvent utilisée comme repère pratique pour attirer l'attention sur un résidu relativement important.
+
+Cette valeur rappelle le seuil approximatif associé à une distribution normale standard dans un raisonnement bilatéral à 5 %.
+
+Il faut toutefois être très prudent avec son interprétation.
+
+Dans un tableau contenant de nombreux profils, plusieurs résidus sont examinés simultanément. Certains peuvent dépasser 1.96 simplement par fluctuation. De plus, les conditions permettant une interprétation exacte en termes de test statistique ne doivent pas être supposées automatiquement.
+
+Dans LatentClass, le seuil de 1.96 doit donc être lu comme un **seuil d'attention**, et non comme une preuve définitive de violation de l'indépendance locale.
+
+::: {.callout-important title="Un signal, pas un verdict"}
+Un résidu avec $|z|>1.96$ indique un profil qui mérite d'être examiné. Il ne suffit pas, isolément, pour déclarer que le modèle est invalide ou que l'indépendance locale est définitivement violée.
+:::
+
+## Lire le signe du résidu
+
+Le signe est substantiellement utile.
+
+Supposons un profil caractérisé par des réponses positives simultanées à deux indicateurs très semblables.
+
+Si son résidu est fortement positif, cette combinaison apparaît plus souvent que le modèle ne le prévoit. Cela peut suggérer que les deux réponses ont tendance à se produire ensemble même après la prise en compte des classes.
+
+Un résidu fortement négatif indique au contraire qu'une combinaison prévue par le modèle apparaît moins souvent dans les données.
+
+Il faut donc éviter de ne regarder que la colonne $|z|$. Le sens de l'écart peut aider à comprendre **quelle structure le modèle ne reproduit pas**.
+
+## Les profils rares demandent de la prudence
+
+Lorsque le nombre d'indicateurs ou de catégories augmente, le nombre de profils possibles peut devenir très grand.
+
+Plusieurs profils peuvent alors avoir des fréquences observées ou attendues très faibles.
+
+Dans cette situation, les diagnostics basés sur les profils deviennent plus difficiles à interpréter. Un écart relatif important peut concerner très peu d'observations, et les approximations statistiques peuvent être moins stables.
+
+Il faut donc examiner conjointement :
+
+- la fréquence observée;
+- la fréquence attendue;
+- le résidu standardisé;
+- l'importance substantielle du profil.
+
+Un grand résidu associé à un profil extrêmement rare ne doit pas nécessairement recevoir le même poids qu'un écart systématique touchant un profil fréquent.
+
+## Ne pas compter simplement les résidus dépassant 1,96
+
+Supposons qu'une solution comporte 100 profils examinés et que six d'entre eux dépassent le repère de 1.96 en valeur absolue.
+
+Conclure automatiquement que « 6 % des profils violent l'indépendance locale » serait trompeur.
+
+Les résidus ne constituent pas 100 tests indépendants d'une même hypothèse. Leur importance dépend également des fréquences, des indicateurs impliqués et de la structure des écarts.
+
+La question plus utile est :
+
+> Les résidus importants révèlent-ils une configuration reconnaissable?
+
+Plusieurs profils problématiques peuvent, par exemple, impliquer toujours les mêmes deux indicateurs. Cette régularité est beaucoup plus informative qu'un simple décompte.
+
+C'est ici que les diagnostics bivariés deviennent particulièrement utiles.
+
+## Les associations résiduelles bivariées
+
+Les diagnostics bivariés examinent les paires d'indicateurs afin de déterminer si une association subsiste entre eux après la prise en compte des classes.
+
+L'idée générale est simple.
+
+Si l'indépendance locale fonctionne bien, la classe latente devrait expliquer l'essentiel de l'association entre deux indicateurs. Leur association résiduelle devrait donc être relativement faible.
+
+Si une paire conserve une association importante, cela suggère que le modèle ne capture pas complètement leur relation.
+
+Ces diagnostics permettent de passer d'une question sur des profils complets à une question plus ciblée :
+
+> Quelles paires d'indicateurs semblent encore liées après l'introduction des classes?
+
+![Associations résiduelles par paire d'indicateurs, dans l'onglet Indépendance locale de LatentClass. Pour ce même modèle, aucune paire ne présente de valeur de p particulièrement faible — cohérent avec l'absence de résidu important observée à la @fig-residus-patterns.](images/chap8-associations-bivariees.png){#fig-associations-bivariees fig-align="center" width="80%"}
+
+## Un exemple bivarié
+
+Supposons cinq indicateurs, $Y_1,\ldots,Y_5$.
+
+Les diagnostics indiquent peu d'association résiduelle pour la plupart des paires, mais une valeur particulièrement importante pour
+
+$$
+(Y_2,Y_4).
+$$
+
+On revient alors au contenu de ces deux variables.
+
+Si $Y_2$ et $Y_4$ sont deux formulations presque équivalentes d'un même comportement, la dépendance résiduelle possède une explication substantielle plausible.
+
+Si les deux indicateurs semblent a priori très différents, le résultat peut suggérer une relation inattendue ou une structure non représentée par le modèle.
+
+Dans les deux cas, le diagnostic localise un problème. Il ne fournit pas automatiquement son explication.
+
+## Deux diagnostics complémentaires
+
+Les résidus de profils et les associations résiduelles bivariées ne sont pas des concurrents.
+
+Les **résidus de profils** demandent :
+
+> Quels profils complets sont mal reproduits?
+
+Les **associations bivariées résiduelles** demandent :
+
+> Quelles paires d'indicateurs semblent conserver une association inexpliquée?
+
+Un problème détecté dans plusieurs profils peut devenir plus compréhensible lorsqu'on constate que ces profils impliquent tous la même paire d'indicateurs.
+
+À l'inverse, une association bivariée importante peut conduire à examiner les profils concernés pour comprendre la direction concrète de l'écart.
+
+C'est leur combinaison qui produit le diagnostic le plus informatif.
+
+::: {.callout-note title="Dans LatentClass"}
+La section **Indépendance locale** fournit deux lectures complémentaires : les résidus des profils de réponse et les associations résiduelles bivariées. Il est préférable de les interpréter ensemble plutôt que de chercher un seul nombre résumant toute l'hypothèse.
+:::
+
+## Une dépendance locale peut-elle créer une classe artificielle?
+
+Elle peut contribuer à ce phénomène.
+
+Supposons que deux items soient fortement associés pour une raison qui n'a rien à voir avec les classes recherchées. Un modèle imposant l'indépendance locale doit tout de même reproduire leur fréquence conjointe.
+
+L'ajout d'une classe peut améliorer cette reproduction. Le modèle utilise alors une hétérogénéité supplémentaire entre classes pour représenter indirectement une dépendance entre indicateurs.
+
+La nouvelle classe peut donc sembler améliorer l'ajustement sans correspondre à une nouvelle structure substantielle réellement intéressante.
+
+Cette possibilité explique pourquoi le choix du nombre de classes et l'évaluation de l'indépendance locale ne sont pas deux étapes complètement indépendantes.
+
+Une solution à quatre classes peut avoir un meilleur ajustement qu'une solution à trois classes parce qu'elle capture une véritable quatrième configuration, ou parce qu'elle compense une dépendance locale non modélisée. Les diagnostics aident à distinguer ces interprétations.
+
+## Une classe supplémentaire ne règle pas nécessairement le problème
+
+À l'inverse, il serait trop simple de répondre à toute dépendance résiduelle en ajoutant des classes.
+
+Une paire d'indicateurs presque redondants peut rester localement dépendante même dans une solution comportant davantage de classes.
+
+Ajouter des classes augmente aussi la complexité, peut produire de petites classes et peut rendre l'interprétation plus fragile.
+
+Le diagnostic doit donc conduire à une réflexion sur la **source** du problème, et non à une réponse automatique.
+
+## Que peut-on faire lorsqu'une dépendance apparaît?
+
+Les possibilités dépendent du contexte, de la théorie et du logiciel utilisé.
+
+On peut d'abord vérifier les indicateurs eux-mêmes. Deux variables sont-elles presque des duplications? Une erreur de codage ou une catégorie particulière crée-t-elle une association artificielle?
+
+On peut ensuite examiner si le nombre de classes retenu représente suffisamment l'hétérogénéité observée.
+
+Dans des modèles plus avancés, certaines dépendances locales peuvent être explicitement paramétrées. D'autres stratégies peuvent consister à revoir les indicateurs ou la spécification du modèle.
+
+Mais le choix d'une correction doit être théoriquement défendable. Il ne faut pas modifier successivement le modèle jusqu'à faire disparaître chaque résidu important.
+
+LatentClass est conçu ici comme un outil pédagogique d'évaluation et d'interprétation de la LCA. Il ne faut donc pas lui attribuer des procédures de correction qu'il n'offre pas.
+
+## Le risque de « réparer » le modèle après avoir vu les données
+
+Un diagnostic sert à comprendre les limites du modèle. Il peut également suggérer une révision raisonnable.
+
+Mais une série de modifications guidées uniquement par les plus grands résidus risque d'adapter excessivement le modèle à l'échantillon particulier.
+
+Par exemple, supprimer un indicateur chaque fois qu'il participe à une association résiduelle importante peut produire un modèle apparemment propre, mais substantiellement appauvri.
+
+La question doit toujours revenir à la théorie et à la mesure :
+
+> Cette dépendance indique-t-elle un problème de spécification statistique, une redondance entre indicateurs, une caractéristique réelle du phénomène ou simplement une fluctuation d'échantillonnage?
+
+Le diagnostic ne répond pas seul à cette question.
+
+## Ajustement global acceptable, problème local important
+
+Un modèle peut présenter un ajustement global relativement satisfaisant tout en reproduisant mal une relation particulière entre deux indicateurs.
+
+Les écarts locaux peuvent se compenser ou représenter une petite partie de l'ensemble de la distribution.
+
+Si cette relation particulière est substantiellement centrale, elle peut néanmoins être importante.
+
+Par exemple, si deux indicateurs essentiels à l'interprétation d'une classe présentent une forte dépendance résiduelle, il faut être plus prudent dans la description de cette classe même si les indices globaux semblent raisonnables.
+
+L'ajustement global ne rend donc pas les diagnostics locaux inutiles.
+
+## Ajustement global imparfait, structure néanmoins utile
+
+L'inverse est également possible.
+
+Avec de grands échantillons et de nombreux profils de réponse, de petits écarts peuvent s'accumuler et rendre certaines statistiques globales sensibles à des imperfections modestes.
+
+Un modèle peut alors ne pas reproduire parfaitement toutes les fréquences tout en offrant une représentation stable, parcimonieuse et substantiellement utile de la structure principale.
+
+L'objectif n'est pas d'exiger que le modèle devienne les données. Il est d'évaluer si les écarts restants sont compatibles avec l'usage interprétatif que l'on souhaite faire de la solution.
+
+## La taille de l'échantillon influence les diagnostics
+
+Comme dans de nombreux diagnostics statistiques, la taille de l'échantillon influence ce que l'on peut détecter.
+
+Dans un grand échantillon, de petits écarts peuvent devenir très visibles statistiquement.
+
+Dans un petit échantillon, des dépendances réelles peuvent être difficiles à détecter avec précision.
+
+Il faut donc distinguer **détectabilité statistique** et **importance substantielle**.
+
+Un résidu relativement important mérite attention, mais son interprétation doit toujours revenir à l'ampleur de l'écart, aux fréquences concernées et au contenu des indicateurs.
+
+## Un exemple de raisonnement diagnostique
+
+Supposons qu'une solution à trois classes ait été retenue.
+
+Les critères de sélection sont raisonnablement favorables, les classes sont interprétables et la classification est relativement nette.
+
+Dans le diagnostic des profils, plusieurs résidus dépassent le repère de 1.96 en valeur absolue. En les examinant, on constate que plusieurs profils problématiques impliquent simultanément les indicateurs « inquiétude avant l'examen » et « tension physique avant l'examen ».
+
+Le diagnostic bivarié montre également une association résiduelle particulièrement importante entre ces deux indicateurs.
+
+### Qu'est-ce que je regarde?
+
+Deux formes de diagnostics indiquant que certaines fréquences observées ne sont pas entièrement reproduites par le modèle et qu'une paire d'indicateurs conserve une association après la prise en compte des classes.
+
+### Comment dois-je le lire?
+
+Les deux diagnostics convergent vers la même paire d'indicateurs. Le problème n'est donc pas dispersé aléatoirement sur l'ensemble du questionnaire.
+
+### Qu'est-ce que je peux conclure?
+
+La solution à trois classes ne semble pas expliquer complètement la relation entre ces deux manifestations. L'hypothèse d'indépendance locale paraît moins plausible pour cette paire.
+
+### Qu'est-ce que je ne peux pas conclure?
+
+On ne peut pas conclure que toute la solution à trois classes est fausse. On ne peut pas non plus déterminer, à partir de ces diagnostics seulement, si la dépendance vient d'une formulation similaire, d'une dimension latente supplémentaire, d'une relation causale ou d'un nombre insuffisant de classes.
+
+Cette distinction entre **détection et explication** est fondamentale.
+
+## Dans LatentClass : une séquence de lecture
+
+Une fois le modèle retenu, ouvrez la section consacrée à l'indépendance locale.
+
+Commencez par les résidus des profils de réponse. Repérez les écarts les plus importants, mais examinez également les fréquences observées et attendues. Ne vous contentez pas de compter les valeurs dépassant 1.96.
+
+Cherchez ensuite une structure : certains indicateurs apparaissent-ils régulièrement dans les profils mal reproduits?
+
+Passez alors aux associations résiduelles bivariées. Vérifiez si les mêmes indicateurs ou paires ressortent.
+
+Enfin, revenez au contenu substantiel des variables. Le diagnostic statistique localise l'écart; l'interprétation de cet écart exige de comprendre ce que mesurent les indicateurs.
+
+## Une grille de lecture
+
+Devant un diagnostic d'indépendance locale, quatre questions peuvent guider l'analyse.
+
+### Qu'est-ce que je regarde?
+
+Des écarts entre la structure observée des réponses et celle que le modèle prévoit sous son hypothèse d'indépendance locale.
+
+### Comment dois-je le lire?
+
+Les résidus de profils montrent quelles configurations complètes sont surreprésentées ou sous-représentées. Les diagnostics bivariés montrent quelles paires d'indicateurs conservent une association résiduelle.
+
+### Qu'est-ce que je peux conclure?
+
+Je peux identifier les endroits où le modèle représente moins bien les données et déterminer si les écarts semblent isolés ou structurés autour de certains indicateurs.
+
+### Qu'est-ce que je ne peux pas conclure?
+
+Je ne peux pas déduire automatiquement la cause d'une dépendance locale, déclarer un modèle invalide à partir d'un seul seuil dépassé ou supposer qu'ajouter une classe corrigera nécessairement le problème.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Traiter $\lvert z\rvert>1{,}96$ comme une preuve définitive de violation de l'indépendance locale | C'est un seuil d'attention, pas un test statistique exact dans ce contexte; plusieurs résidus peuvent le dépasser par simple fluctuation | Considérer un résidu élevé comme un signal à examiner, pas comme un verdict |
+| Compter le nombre de résidus dépassant 1,96 et en déduire un pourcentage de « violation » | Les résidus ne constituent pas des tests indépendants; leur importance dépend des fréquences et de la structure des écarts | Chercher si les résidus importants révèlent une configuration reconnaissable (mêmes indicateurs qui reviennent) |
+| Ignorer le signe du résidu et ne regarder que $\lvert z\rvert$ | Le signe indique si le profil est plus ou moins fréquent que prévu — une information substantielle utile | Toujours noter si le résidu est positif ou négatif avant d'interpréter son ampleur |
+| Donner le même poids à un grand résidu sur un profil très rare qu'à un écart systématique sur un profil fréquent | Un résidu élevé associé à très peu d'observations peut être statistiquement instable | Examiner conjointement la fréquence observée, la fréquence attendue et le résidu |
+| Ajouter automatiquement une classe dès qu'une dépendance résiduelle apparaît | Une classe supplémentaire peut absorber indirectement la dépendance sans représenter une structure substantiellement intéressante | Réfléchir d'abord à la source de la dépendance (redondance d'items, effet de méthode) avant de modifier le nombre de classes |
+| Modifier le modèle jusqu'à faire disparaître chaque résidu important | Un ajustement guidé uniquement par les plus grands résidus risque de surajuster le modèle à l'échantillon | S'assurer que toute modification reste théoriquement défendable, pas seulement guidée par les résidus observés |
+
+## Ce qu'il faut retenir
+
+L'indépendance locale signifie qu'une fois la classe latente prise en compte, les indicateurs ne devraient plus présenter d'associations importantes que le modèle doit expliquer.
+
+Cette hypothèse peut être examinée empiriquement.
+
+Les résidus des profils de réponse comparent les fréquences observées aux fréquences attendues. Un résidu positif indique un profil plus fréquent que prévu; un résidu négatif indique un profil moins fréquent que prévu. Le repère $|z|>1.96$ utilisé dans LatentClass sert à attirer l'attention, et non à produire un verdict automatique.
+
+Les associations résiduelles bivariées complètent cette analyse en identifiant les paires d'indicateurs qui semblent demeurer liées après la prise en compte des classes.
+
+Les deux diagnostics doivent être interprétés ensemble. Une convergence entre plusieurs profils problématiques et une même paire d'indicateurs fournit une information beaucoup plus riche qu'un simple décompte de résidus importants.
+
+Une dépendance locale peut influencer le nombre de classes, les profils et leur interprétation, mais elle ne signifie pas automatiquement que toute la solution doit être rejetée. Le diagnostic doit être replacé dans le contexte de l'ajustement général, de la stabilité du modèle et du contenu substantiel des indicateurs.
+
+Nous avons maintenant examiné la structure des classes, leur sélection, leur interprétation, la classification des observations et une hypothèse fondamentale du modèle. Le prochain chapitre ajoutera une information extérieure aux indicateurs : les **covariables**. Nous verrons pourquoi une simple régression sur les classes modales peut être problématique et comment l'approche en trois étapes permet de tenir compte de l'incertitude de classification.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+Un résidu de profil a $\lvert z\rvert=2{,}3$, au-delà du repère de 1,96. Peut-on conclure que le modèle est invalide?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Le seuil de 1,96 est un repère d'attention, pas une preuve définitive. Dans un tableau contenant de nombreux profils, plusieurs résidus peuvent dépasser ce seuil par simple fluctuation; il faut chercher une structure reconnaissable plutôt que de réagir à un seul résidu isolé.
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+Sur 100 profils examinés, six dépassent $\lvert z\rvert=1{,}96$. Peut-on dire que « 6 % de l'indépendance locale est violée »?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non, cette formulation est trompeuse. Les résidus ne constituent pas 100 tests indépendants d'une même hypothèse; leur importance dépend des fréquences, des indicateurs impliqués et de la structure des écarts. La question plus utile est de savoir si les résidus importants révèlent une configuration reconnaissable, comme les mêmes indicateurs qui reviennent régulièrement.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Un résidu de profil est fortement négatif plutôt que positif. Cela change-t-il l'interprétation?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Oui. Un résidu positif indique qu'un profil est plus fréquent que prévu; un résidu négatif indique qu'il est moins fréquent que prévu. Le signe aide à comprendre quelle structure précise le modèle ne reproduit pas — regarder seulement $\lvert z\rvert$ fait perdre cette information.
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Une paire d'indicateurs $(Y_2, Y_4)$ montre une association résiduelle bivariée importante. Le diagnostic explique-t-il pourquoi cette association subsiste?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Le diagnostic localise le problème, mais n'en fournit pas automatiquement l'explication. Il faut revenir au contenu substantiel des deux variables — formulation semblable, effet de méthode, dimension latente supplémentaire — pour interpréter la dépendance.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Une dépendance résiduelle apparaît entre deux indicateurs. Faut-il automatiquement ajouter une classe pour la résoudre?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Ajouter une classe peut parfois absorber indirectement la dépendance sans représenter une structure substantiellement intéressante, tout en augmentant la complexité et le risque de petites classes fragiles. Il faut d'abord réfléchir à la source du problème plutôt que de répondre automatiquement en ajoutant des classes.
+:::
+:::
+
+::: {.callout-tip title="Question 6"}
+Un analyste retire successivement chaque indicateur associé à un résidu important, jusqu'à ce que tous les résidus deviennent petits. Est-ce une bonne pratique?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Modifier le modèle uniquement pour faire disparaître les plus grands résidus risque de surajuster le modèle à l'échantillon particulier et peut appauvrir substantiellement l'analyse. Toute modification doit rester théoriquement défendable, pas guidée uniquement par les résidus observés.
+:::
+:::

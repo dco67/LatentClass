@@ -1,0 +1,293 @@
+# Glossaire {.unnumbered}
+
+Ce glossaire rassemble les principaux termes utilisés dans le manuel. Les définitions sont volontairement courtes : elles servent de repères rapides et ne remplacent pas les développements des chapitres correspondants.
+
+## A
+
+### AIC
+
+**Critère d'information d'Akaike** (*Akaike Information Criterion*). Critère servant à comparer plusieurs modèles en combinant leur ajustement aux données et une pénalité pour leur complexité. Une valeur plus faible indique un meilleur compromis selon ce critère. L'AIC ne doit pas être utilisé isolément pour déterminer le nombre de classes.
+
+### AIC3
+
+Variante d'un critère d'information utilisant une pénalité de complexité différente de celle de l'AIC classique. Comme les autres critères d'information, il sert à comparer des solutions concurrentes plutôt qu'à fournir une preuve qu'un nombre particulier de classes est « vrai ». N'est pas actuellement calculé par LatentClass.
+
+### Association résiduelle bivariée
+
+Association qui demeure entre deux indicateurs après prise en compte de la structure de classes latentes. Une association résiduelle importante peut signaler que les classes n'expliquent pas entièrement la relation entre ces deux indicateurs et attirer l'attention sur une possible violation de l'indépendance locale.
+
+## B
+
+### BIC
+
+**Critère d'information bayésien** (*Bayesian Information Criterion*). Critère comparant l'ajustement et la complexité de plusieurs modèles. Sa pénalité pour la complexité augmente avec la taille de l'échantillon et est généralement plus forte que celle de l'AIC. Une valeur plus faible est préférée. Dans LatentClass, le BIC constitue le critère principal de sélection automatique parmi les solutions admissibles, mais la décision finale doit également tenir compte des autres résultats et de l'interprétabilité.
+
+### BLRT
+
+**Bootstrap Likelihood Ratio Test**. Test comparant deux solutions adjacentes, par exemple un modèle à $K-1$ classes et un modèle à $K$ classes, à l'aide de réplications bootstrap. Une valeur de $p$ faible fournit un argument en faveur de la solution plus complexe relativement à la solution plus simple. Son calcul peut être coûteux et son résultat ne doit pas déterminer seul le nombre de classes.
+
+## C
+
+### CAIC
+
+**Consistent Akaike Information Criterion**. Critère d'information ajoutant une pénalité de complexité plus forte que certains critères classiques. Il peut être utilisé comme information complémentaire lors de la comparaison du nombre de classes. N'est pas actuellement calculé par LatentClass.
+
+### Catégorie de réponse
+
+Modalité possible d'un indicateur catégoriel. Pour un indicateur binaire, il existe deux catégories; un indicateur ordinal ou nominal peut en comporter davantage. Les codes numériques attribués aux catégories ne doivent pas être interprétés automatiquement comme des quantités.
+
+### Classe de référence
+
+Dans une analyse de covariables, classe choisie comme point de comparaison pour exprimer les contrastes d'une régression multinomiale. Ce choix est une convention de présentation : il ne modifie pas le modèle sous-jacent, seulement la façon dont ses résultats sont formulés.
+
+### Classe génératrice
+
+Dans une simulation, classe utilisée par le mécanisme générateur pour produire les réponses d'une observation. Elle est connue parce que les données ont été créées artificiellement. Elle ne doit pas être confondue avec la classe latente estimée ni avec la classe modale.
+
+### Classe latente
+
+Catégorie non directement observée représentant une composante d'une distribution de mélange. Dans une LCA, les classes sont estimées à partir des profils de réponses aux indicateurs. Elles constituent des structures statistiques et ne démontrent pas automatiquement l'existence de groupes naturels, réels ou causaux dans la population.
+
+### Classe modale
+
+Classe attribuée à une observation en choisissant celle dont la probabilité postérieure est la plus élevée. Cette attribution résume plusieurs probabilités en une seule catégorie et fait donc perdre une partie de l'information sur l'incertitude.
+
+### Classification modale
+
+Procédure consistant à attribuer chaque observation à la classe qui maximise sa probabilité postérieure :
+
+$$
+\widehat C_i=\arg\max_c P(C=c\mid \mathbf Y_i).
+$$
+
+Elle est utile pour résumer la classification, mais ne transforme pas la classe latente en variable directement observée.
+
+### Convergence
+
+Situation où l'algorithme d'estimation satisfait son critère d'arrêt et cesse de modifier substantiellement les paramètres. La convergence indique qu'une solution numérique a été atteinte; elle ne garantit pas que cette solution correspond au maximum global de vraisemblance ni qu'elle constitue un bon modèle substantiel.
+
+### Covariable
+
+Variable externe reliée aux classes sans servir nécessairement à les définir. Dans l'approche en trois étapes utilisée par LatentClass, les classes sont d'abord estimées à partir des indicateurs, puis les covariables sont associées aux classes en tenant compte de l'incertitude de classification.
+
+## D
+
+### Degrés de liberté
+
+Quantité reflétant la différence entre l'information disponible dans les données et le nombre de paramètres estimés. Dans ce manuel, une solution avec $DF=0$ est dite saturée, tandis qu'une solution avec $DF<0$ est surparamétrée relativement à l'information disponible. LatentClass exclut les solutions à degrés de liberté négatifs de sa sélection automatique par le BIC.
+
+### Départ aléatoire
+
+Ensemble de valeurs initiales utilisé pour commencer l'optimisation numérique. Comme la vraisemblance d'une LCA peut posséder plusieurs maxima locaux, l'utilisation de plusieurs départs aléatoires augmente les chances de trouver une meilleure solution.
+
+### Diagramme d'évolution des classes
+
+Représentation graphique (diagramme de Sankey) montrant comment la classification modale se transforme lorsqu'on passe d'une solution à $K-1$ classes à une solution à $K$ classes. Il aide à distinguer une subdivision relativement locale d'une classe existante d'une réorganisation plus large de la partition, mais ne fournit ni valeur de $p$ ni critère d'information : il demeure un outil exploratoire, à interpréter conjointement avec les tests de comparaison et les probabilités postérieures.
+
+## E
+
+### Entropie
+
+Mesure de l'incertitude contenue dans les probabilités postérieures de classification. Lorsque les probabilités d'une observation sont concentrées sur une seule classe, son incertitude est faible; lorsqu'elles sont réparties entre plusieurs classes, elle est plus élevée.
+
+### Entropie relative
+
+Version normalisée d'une mesure d'entropie utilisée pour résumer la séparation des classes. Une valeur plus proche de 1 correspond généralement à une classification plus nette. Une bonne entropie ne prouve cependant ni que le nombre de classes est correct ni que les classes correspondent à des groupes naturels.
+
+### Erreur de classification irréductible
+
+En simulation, discordance entre la classe génératrice d'une observation et sa classe modale, qui persiste même lorsque le modèle utilisé pour classifier correspond exactement aux vrais paramètres générateurs. Elle provient du chevauchement probabiliste entre les distributions des classes, et non d'une erreur d'estimation.
+
+### Estimation en trois étapes
+
+Procédure permettant d'étudier des covariables ou des variables externes après l'estimation de la structure de classes, tout en tenant compte de l'incertitude de classification. Dans LatentClass, cette analyse est réalisée à l'aide de `tseLCA::three_step()`.
+
+## I
+
+### Identification du modèle
+
+Propriété selon laquelle les paramètres du modèle peuvent, en principe, être déterminés de manière unique à partir de la distribution observée, à une permutation des étiquettes de classes près. Un modèle trop complexe relativement à l'information disponible peut présenter des problèmes d'identification.
+
+### Indépendance locale
+
+Hypothèse centrale de la LCA selon laquelle, conditionnellement à la classe latente, les indicateurs sont indépendants :
+
+$$
+P(Y_1=y_1,\ldots,Y_J=y_J\mid C=c)
+=
+\prod_{j=1}^{J}P(Y_j=y_j\mid C=c).
+$$
+
+Autrement dit, les associations entre indicateurs doivent être expliquées par la structure de classes. Des associations résiduelles importantes peuvent indiquer que cette hypothèse est imparfaitement satisfaite.
+
+### Indicateur
+
+Variable catégorielle observée utilisée pour définir statistiquement les classes latentes. Les profils des classes sont décrits par les probabilités conditionnelles des catégories de ces indicateurs.
+
+## L
+
+### Label switching
+
+Permutation arbitraire des numéros ou étiquettes de classes entre deux solutions statistiquement équivalentes. Une classe appelée « classe 1 » dans une solution peut correspondre à la « classe 3 » dans une autre. Les numéros de classes n'ont aucune signification intrinsèque.
+
+### LCA
+
+**Latent Class Analysis**, ou **analyse de classes latentes**. Modèle de mélange pour variables catégorielles dans lequel l'hétérogénéité de la population est représentée par une variable latente catégorielle.
+
+### LMR
+
+Test de **Lo-Mendell-Rubin** servant à comparer deux solutions comportant des nombres adjacents de classes. Il cherche à déterminer si l'ajout d'une classe améliore suffisamment le modèle relativement à la solution plus simple. Comme les autres tests de sélection, il doit être interprété avec les critères d'information et la qualité substantielle de la solution.
+
+### Log-vraisemblance
+
+Logarithme de la vraisemblance du modèle. Une valeur plus élevée, c'est-à-dire moins négative lorsque les valeurs sont négatives, correspond à un meilleur ajustement brut aux données. Comme la log-vraisemblance s'améliore généralement lorsque l'on ajoute des paramètres, elle ne suffit pas à choisir le nombre de classes.
+
+## M
+
+### Maximum de vraisemblance
+
+Principe d'estimation consistant à rechercher les valeurs des paramètres qui rendent les données observées aussi plausibles que possible selon le modèle.
+
+### Maximum global
+
+Valeur la plus élevée de la vraisemblance parmi toutes les solutions possibles du modèle. L'objectif de l'optimisation est de l'atteindre, mais il peut être difficile de savoir avec certitude si cela a été fait.
+
+### Maximum local
+
+Solution dont la vraisemblance est meilleure que celle des solutions numériques immédiatement voisines, sans être nécessairement la meilleure solution possible. Les multiples départs aléatoires servent notamment à réduire le risque de retenir un maximum local défavorable.
+
+### Mélange
+
+Distribution obtenue en combinant plusieurs composantes. En LCA, chaque classe constitue une composante et la distribution globale des réponses est une moyenne pondérée des distributions propres aux classes.
+
+## P
+
+### Pattern de réponse
+
+Combinaison particulière de catégories observées sur l'ensemble des indicateurs. Avec quatre indicateurs binaires, un pattern pourrait par exemple être $(1,1,0,1)$.
+
+### Prédicteur
+
+Terme parfois utilisé pour désigner une covariable dans le langage de la régression. Il décrit sa position dans l'équation statistique et ne signifie ni qu'elle précède temporellement les classes, ni qu'elle les cause, ni qu'elle permet une prédiction individuelle précise. Le terme **covariable** est généralement préféré dans ce manuel pour éviter cette ambiguïté.
+
+### Probabilité conditionnelle de réponse
+
+Probabilité d'observer une catégorie particulière d'un indicateur sachant l'appartenance à une classe :
+
+$$
+P(Y_j=r\mid C=c).
+$$
+
+Ces probabilités constituent les principaux éléments permettant de décrire et d'interpréter le profil d'une classe.
+
+### Probabilité de classe
+
+Probabilité marginale d'appartenir à une classe avant de considérer les réponses particulières d'une observation :
+
+$$
+P(C=c)=\pi_c.
+$$
+
+Elle représente la proportion estimée de la population correspondant à cette classe.
+
+### Probabilité postérieure
+
+Probabilité d'appartenir à une classe après prise en compte du profil de réponses observé :
+
+$$
+P(C=c\mid \mathbf Y=\mathbf y).
+$$
+
+Pour une observation donnée, les probabilités postérieures sur l'ensemble des classes totalisent 1.
+
+### Profil de classe
+
+Ensemble des probabilités conditionnelles de réponse caractérisant une classe. L'interprétation substantielle d'une classe doit être fondée sur ce profil plutôt que sur son numéro ou sur une étiquette choisie a priori.
+
+## R
+
+### Rapport de chances
+
+Exponentielle d'un coefficient de régression logistique. Dans une analyse de covariables associées aux classes, il exprime comment une variation de la covariable est associée aux chances relatives d'appartenir à une classe plutôt qu'à la classe de référence.
+
+### Résidu de pattern
+
+Écart entre la fréquence observée d'un pattern de réponse et la fréquence attendue sous le modèle. Les résidus standardisés importants attirent l'attention sur des configurations de réponses que le modèle reproduit imparfaitement.
+
+## S
+
+### saBIC
+
+**Sample-size Adjusted BIC**. Variante du BIC dont la pénalité est ajustée en fonction de la taille d'échantillon. Il constitue un critère complémentaire pour comparer des solutions comportant différents nombres de classes. N'est pas actuellement calculé par LatentClass.
+
+### Séparation des classes
+
+Degré auquel les profils des classes permettent de distinguer les observations. Des classes très séparées produisent généralement des probabilités postérieures plus concentrées et une classification plus nette; des classes qui se chevauchent entraînent davantage d'incertitude.
+
+### Solution admissible
+
+Solution pouvant raisonnablement entrer dans la comparaison des modèles compte tenu de sa structure et de son estimation. Dans LatentClass, les solutions à degrés de liberté négatifs sont notamment exclues de la sélection automatique par le BIC.
+
+### Solution saturée
+
+Modèle possédant juste assez de paramètres pour reproduire l'information disponible, ce qui correspond ici à
+
+$$
+DF=0.
+$$
+
+Une solution saturée doit être distinguée d'une solution surparamétrée, pour laquelle $DF<0$.
+
+### Statistiques d'ajustement ($G^2$ et $X^2$)
+
+Statistiques globales résumant l'écart entre les fréquences observées et attendues des profils de réponse : le rapport de vraisemblance $G^2$ et la statistique de Pearson $X^2$. Elles indiquent si un modèle reproduit bien la distribution globale des données, mais ne montrent pas à elles seules où se situent les écarts; les résidus de pattern et les associations résiduelles bivariées complètent cette information en localisant les problèmes.
+
+## V
+
+### Variable latente catégorielle
+
+Variable non directement observée prenant un nombre fini de catégories. En LCA, elle représente la classe latente $C$ et sert à modéliser l'hétérogénéité des profils de réponses.
+
+### Vraisemblance
+
+Fonction qui mesure, pour un ensemble de paramètres donné, à quel point les données observées sont plausibles sous le modèle. L'estimation par maximum de vraisemblance recherche les paramètres qui maximisent cette fonction.
+
+## Repères à ne pas confondre
+
+Quelques distinctions résument une grande partie du raisonnement développé dans le manuel :
+
+**Probabilité de classe** $P(C=c)$  
+: décrit la fréquence relative estimée d'une classe dans la population.
+
+**Probabilité conditionnelle** $P(Y_j=r\mid C=c)$  
+: décrit le profil de réponse d'une classe.
+
+**Probabilité postérieure** $P(C=c\mid \mathbf Y=\mathbf y)$  
+: décrit, pour une observation donnée, la compatibilité de son profil avec chacune des classes.
+
+**Classe génératrice**  
+: classe connue dans une simulation parce qu'elle a servi à produire l'observation.
+
+**Classe latente estimée**  
+: composante statistique reconstruite à partir des indicateurs.
+
+**Classe modale**  
+: classe estimée possédant la probabilité postérieure la plus élevée pour une observation.
+
+**Indicateur**  
+: contribue à définir la structure des classes.
+
+**Covariable**  
+: est reliée aux classes après leur estimation dans l'approche en trois étapes utilisée ici.
+
+**Convergence**  
+: indique qu'une procédure numérique s'est arrêtée selon son critère.
+
+**Maximum global**  
+: désigne la meilleure valeur de vraisemblance possible parmi les solutions du modèle.
+
+**Bonne séparation**  
+: indique que les observations sont généralement attribuées avec des probabilités postérieures nettes.
+
+**Bonne interprétation substantielle**  
+: exige en plus que les profils soient cohérents avec le sens réel des indicateurs et la question de recherche.

@@ -1,0 +1,71 @@
+::: {.content-hidden when-format="epub"}
+
+::: {.content-visible when-format="html"}
+
+![](cover.png){fig-align="center" width="78%"}
+
+:::
+
+:::                                           
+
+# Préface {.unnumbered}
+
+
+L'analyse de classes latentes, souvent désignée par l'acronyme **LCA** (*Latent Class Analysis*), est une méthode de modélisation qui cherche à représenter l'hétérogénéité d'une population au moyen d'une variable catégorielle non directement observée. À partir de plusieurs indicateurs catégoriels, elle permet d'estimer des profils de réponse distincts et d'évaluer avec quelle probabilité chaque observation peut être associée à ces profils.
+
+Ce manuel accompagne l'application **LatentClass**. Son objectif n'est toutefois pas de fournir une simple description des commandes de l'application. Il vise surtout à développer une compréhension progressive du raisonnement statistique propre à l'analyse de classes latentes : comment le modèle représente les données, comment les classes sont estimées, comment choisir leur nombre, comment interpréter leurs profils et comment évaluer les limites d'une solution.
+
+## Une démarche probabiliste
+
+Une classe latente n'est pas une catégorie directement observée. Elle est une structure statistique estimée à partir des réponses aux indicateurs. Une même observation peut donc être compatible, à des degrés différents, avec plusieurs classes. L'analyse produit des probabilités d'appartenance et permet ensuite, si nécessaire, d'attribuer chaque observation à la classe dont la probabilité postérieure est la plus élevée.
+
+Cette distinction est fondamentale. Une **classe latente estimée**, une **classe utilisée pour générer des données simulées** et une **classe attribuée par classification modale** ne désignent pas exactement la même chose. Une part importante du manuel sera consacrée à ces différences, ainsi qu'à l'incertitude qui accompagne toute classification issue d'un modèle latent.
+
+## Le parcours du manuel
+
+La progression suivra le raisonnement d'une analyse complète. Nous commencerons par définir la notion de variable latente catégorielle et par comprendre le modèle probabiliste qui relie les classes aux indicateurs observés. Nous examinerons ensuite la préparation et la simulation des données, l'estimation du modèle, les problèmes d'identification, de convergence et de maxima locaux, puis la sélection du nombre de classes.
+
+Une fois une solution retenue, nous apprendrons à interpréter les probabilités des classes et les probabilités conditionnelles de réponse, à examiner les probabilités postérieures et l'incertitude de classification, puis à évaluer l'hypothèse d'indépendance locale. Nous verrons également comment étudier l'association entre des covariables et les classes à l'aide d'une approche en trois étapes.
+
+La simulation jouera un rôle particulier. Avec des données réelles, les classes latentes ne sont jamais directement connues. Avec des données simulées, la structure ayant généré les observations est connue, ce qui permet de comparer la « vérité » génératrice aux classes estimées et à la classification produite par le modèle. Cette comparaison permet notamment de comprendre le *label switching* et les limites d'une interprétation trop littérale des classes.
+
+## Une lecture liée à LatentClass
+
+L'application LatentClass suit un parcours allant des données à l'évaluation de la solution : préparation ou simulation des données, ajustement de plusieurs modèles, sélection du nombre de classes, examen détaillé de la solution, classification des observations, analyse des covariables et diagnostic de l'indépendance locale.
+
+Le manuel reprendra ces étapes, mais dans un ordre conçu pour l'apprentissage. La théorie générale sera distinguée du fonctionnement particulier de l'application. Lorsqu'un résultat de LatentClass sera présenté, nous chercherons systématiquement à répondre à trois questions : **qu'est-ce que je regarde? comment dois-je le lire? qu'est-ce que je peux en conclure — et qu'est-ce que je ne peux pas en conclure?**
+
+::: {.callout-important title="Une précaution essentielle"}
+Une classe latente est une structure statistique estimée à partir des profils de réponse. Sa présence dans un modèle ne démontre pas automatiquement l'existence d'un groupe naturel, réel ou causal dans la population. La dénomination et l'interprétation substantielle des classes doivent toujours rester compatibles avec les indicateurs observés et le contexte de l'étude.
+:::
+
+## Comment utiliser ce manuel
+
+Chaque chapitre suit la même structure, pensée pour faciliter la navigation avec l'application ouverte en parallèle.
+
+Un encadré **« Objectif du chapitre »** en ouverture précise ce que vous devriez être capable de faire à la fin de la lecture.
+
+Des encadrés **« Dans LatentClass »**, répartis dans le texte, relient explicitement une notion théorique à un onglet, un contrôle ou une sortie précise de l'application. Ce sont les passages à relire directement devant l'écran.
+
+Une table **« Erreurs fréquentes »**, placée avant le résumé de chaque chapitre, regroupe les pièges d'interprétation les plus courants avec, pour chacun, la raison du problème et la bonne pratique à privilégier.
+
+Une section **« Vérifiez votre compréhension »**, en toute fin de chapitre, propose une série de questions courtes dont la réponse est repliée sous l'énoncé : essayez d'y répondre par vous-même avant de la révéler.
+
+## Organisation prévue
+
+| # | Chapitre | Ce qu'il couvre |
+|---:|:---|:---|
+| 1 | Découvrir l'analyse de classes latentes | Hétérogénéité cachée, postulat d'indépendance locale, ce qu'une LCA permet d'obtenir |
+| 2 | Comprendre le modèle de classes latentes | Probabilités de classes, probabilités conditionnelles, modèle de mélange |
+| 3 | Simuler et préparer les données | Structure des données, indicateurs vs covariables, simulation dans LatentClass |
+| 4 | Estimer un modèle de classes latentes | Vraisemblance, algorithme EM, convergence, maxima locaux, degrés de liberté |
+| 5 | Choisir le nombre de classes | Critères d'information, LMR, BLRT, diagramme d'évolution des classes |
+| 6 | Comprendre et interpréter les classes | Lecture des profils, nommage prudent des classes |
+| 7 | Probabilités postérieures et classification | Classification modale, incertitude, entropie |
+| 8 | Évaluer l'indépendance locale et l'ajustement | Résidus de profils, associations résiduelles bivariées |
+| 9 | Relier des covariables aux classes | Approche en trois étapes, interprétation des coefficients |
+| 10 | Apprendre avec une simulation | Classe génératrice vs estimée vs modale, label switching, récupération |
+| 11 | Analyse complète avec LatentClass | Parcours reproductible de bout en bout, de la question à la conclusion |
+|  | Glossaire | Définitions des principaux termes techniques utilisés dans le manuel |
+
+Un glossaire réunira enfin les principaux termes techniques utilisés dans le manuel, et une bibliographie permettra d'approfondir les fondements méthodologiques de l'analyse de classes latentes.

@@ -1,0 +1,990 @@
+# Choisir le nombre de classes
+
+L'une des décisions les plus importantes d'une analyse de classes latentes consiste à déterminer combien de classes doivent être retenues. Dans la plupart des applications, ce nombre n'est pas connu à l'avance. Il fait partie du problème de recherche.
+
+La difficulté vient du fait que plusieurs solutions peuvent sembler raisonnables. Un modèle à deux classes peut être simple et stable, alors qu'un modèle à trois classes révèle une distinction substantiellement intéressante. Un modèle à quatre classes peut encore améliorer l'ajustement, mais au prix d'une classe très petite ou d'une solution moins stable.
+
+Il n'existe donc pas un indicateur unique qui « découvre » automatiquement le bon nombre de classes. La sélection doit combiner plusieurs sources d'information et aboutir à une argumentation cohérente.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir comparer des solutions comportant différents nombres de classes, interpréter les principaux critères d'information et tests de comparaison, examiner comment la classification modale se transforme lorsqu'une classe est ajoutée, comprendre pourquoi les différentes sources d'information peuvent diverger et construire une décision qui tient compte à la fois de l'ajustement, de la parcimonie, de la stabilité, de la séparation et de l'interprétabilité.
+:::
+
+## Pourquoi ne pas simplement retenir le modèle qui ajuste le mieux?
+
+Au chapitre précédent, nous avons vu qu'ajouter des classes augmente la flexibilité du modèle. Une solution plus complexe peut donc généralement reproduire les données au moins aussi bien qu'une solution plus simple.
+
+Si nous choisissions uniquement le modèle ayant la log-vraisemblance la plus élevée, nous serions constamment poussés vers des solutions de plus en plus complexes.
+
+Ce comportement illustre un principe général de la modélisation : **l'ajustement doit être mis en balance avec la parcimonie**.
+
+Une bonne solution doit expliquer suffisamment bien les données sans introduire davantage de complexité qu'il n'est utile.
+
+La sélection du nombre de classes consiste précisément à trouver ce compromis.
+
+## Comparer une séquence de modèles
+
+La stratégie habituelle consiste à ajuster une série de modèles comportant différents nombres de classes.
+
+On peut, par exemple, estimer successivement :
+
+$$
+K=1,\quad K=2,\quad K=3,\quad K=4,\quad K=5.
+$$
+
+Chaque solution répond à une hypothèse différente sur l'hétérogénéité de la population.
+
+Le modèle à une classe suppose essentiellement qu'aucune structure de classes latentes n'est nécessaire. Tous les individus appartiennent à une seule population décrite par un même ensemble de probabilités de réponse.
+
+Le modèle à deux classes introduit une première distinction entre deux profils latents. Le modèle à trois classes permet une structure plus fine, et ainsi de suite.
+
+L'objectif n'est pas de demander « quel modèle gagne? » à un seul indice. Il est d'examiner **ce qui change lorsqu'une classe supplémentaire est introduite**.
+
+## Avant toute comparaison : les solutions sont-elles admissibles?
+
+Une comparaison de critères d'ajustement n'a de sens que si les modèles comparés ont été correctement estimés.
+
+Avant de regarder l'AIC, le BIC ou un test de comparaison, il faut donc revenir aux questions du chapitre précédent :
+
+- la solution a-t-elle convergé?
+- la meilleure log-vraisemblance semble-t-elle suffisamment reproductible?
+- les degrés de liberté sont-ils admissibles?
+- la solution est-elle saturée ou surparamétrée?
+- certains paramètres ou certaines classes présentent-ils des signes évidents d'instabilité?
+
+Une solution numériquement problématique ne devient pas convaincante simplement parce qu'un indice de sélection lui est favorable.
+
+::: {.callout-important title="L'ordre des questions compte"}
+On ne devrait pas commencer par chercher le plus petit BIC. On vérifie d'abord que les solutions comparées sont suffisamment admissibles et stables. Les critères de sélection interviennent **après** cette vérification.
+:::
+
+## La log-vraisemblance
+
+La log-vraisemblance mesure directement la capacité du modèle à rendre les données observées plausibles.
+
+Une valeur plus élevée indique un meilleur ajustement selon la vraisemblance. Puisque les valeurs sont souvent négatives, une valeur moins négative est plus élevée.
+
+Supposons :
+
+| Classes | Log-vraisemblance |
+|---:|---:|
+| 2 | -1450 |
+| 3 | -1385 |
+| 4 | -1360 |
+
+L'ajustement s'améliore à chaque ajout de classe.
+
+Mais cette information ne suffit pas. Le modèle à quatre classes possède davantage de paramètres que le modèle à trois classes, qui en possède lui-même davantage que le modèle à deux classes.
+
+La log-vraisemblance ne pénalise pas cette complexité. C'est le rôle des **critères d'information**.
+
+## Le principe des critères d'information
+
+Les critères d'information combinent généralement deux éléments :
+
+1. une mesure de l'ajustement;
+2. une pénalité pour le nombre de paramètres.
+
+Leur logique générale peut être représentée par
+
+$$
+\text{critère}
+=
+-2\ell
++
+\text{pénalité de complexité}.
+$$
+
+Une meilleure vraisemblance fait diminuer le premier terme. L'ajout de paramètres fait augmenter la pénalité.
+
+Contrairement à la log-vraisemblance, **une valeur plus petite du critère est généralement préférable**.
+
+Les différents critères se distinguent surtout par la façon dont ils pénalisent la complexité.
+
+## L'AIC
+
+Le critère d'information d'Akaike est défini par
+
+$$
+AIC=-2\ell+2p,
+$$
+
+où $\ell$ est la log-vraisemblance et $p$ le nombre de paramètres libres.
+
+L'AIC pénalise donc chaque paramètre supplémentaire par une quantité fixe.
+
+Entre plusieurs modèles ajustés aux mêmes données, on préfère selon l'AIC celui qui possède la plus petite valeur.
+
+L'AIC peut être relativement favorable aux modèles plus complexes. En LCA, il n'est donc pas rare qu'il continue à diminuer lorsqu'on ajoute des classes alors que d'autres critères commencent à privilégier une solution plus simple.
+
+Cela ne signifie pas que l'AIC est « mauvais ». Il traduit simplement un compromis particulier entre ajustement et complexité.
+
+## Le BIC
+
+Le critère d'information bayésien est défini par
+
+$$
+BIC=-2\ell+p\log(N),
+$$
+
+où $N$ est la taille de l'échantillon.
+
+La pénalité appliquée à chaque paramètre dépend donc de la taille de l'échantillon.
+
+Lorsque $N$ est suffisamment grand,
+
+$$
+\log(N)>2,
+$$
+
+et le BIC pénalise alors davantage la complexité que l'AIC.
+
+Dans de nombreuses applications de LCA, le BIC occupe une place importante dans la sélection du nombre de classes. Une valeur plus petite est préférable.
+
+Mais même un minimum clair du BIC ne dispense pas d'examiner la solution. Le modèle favorisé peut contenir une classe difficile à interpréter, présenter une mauvaise séparation ou être numériquement fragile.
+
+## Pourquoi AIC et BIC peuvent-ils être en désaccord?
+
+Supposons les résultats suivants :
+
+| Classes | AIC | BIC |
+|---:|---:|---:|
+| 2 | 3010 | 3090 |
+| 3 | 2870 | 2995 |
+| 4 | 2845 | 3015 |
+
+L'AIC préfère la solution à quatre classes puisqu'elle possède la valeur la plus faible.
+
+Le BIC préfère la solution à trois classes.
+
+Il n'y a aucune contradiction mathématique. Les deux critères appliquent simplement des pénalités différentes à la complexité.
+
+Ce désaccord doit être traité comme une information. Il indique que la quatrième classe améliore suffisamment l'ajustement pour compenser sa complexité selon l'AIC, mais pas selon le BIC.
+
+La question devient alors substantielle et statistique : **qu'apporte réellement cette quatrième classe?**
+
+## Le BIC ajusté à la taille de l'échantillon
+
+Certaines sorties de LCA présentent également une version ajustée du BIC, souvent appelée **sample-size adjusted BIC**, **adjusted BIC** ou **saBIC**.
+
+Sa forme exacte dépend de la convention utilisée, mais son objectif demeure le même : modifier la pénalité de complexité en fonction de la taille de l'échantillon.
+
+Comme pour l'AIC et le BIC, une valeur plus petite indique généralement un meilleur compromis selon ce critère.
+
+Le saBIC ne doit pas être interprété comme une correction qui rendrait automatiquement le BIC « exact ». Il constitue un autre critère d'information, avec une pénalisation différente.
+
+## Le CAIC
+
+Le **CAIC**, ou *Consistent Akaike Information Criterion*, ajoute une pénalité plus forte que le BIC dans sa forme courante :
+
+$$
+CAIC=-2\ell+p[\log(N)+1].
+$$
+
+Comme cette pénalité est relativement sévère, le CAIC tend à favoriser des solutions plus parcimonieuses.
+
+Encore une fois, une valeur plus petite est préférable.
+
+L'intérêt de disposer de plusieurs critères n'est pas de compter les votes mécaniquement. Leur convergence ou leur divergence aide plutôt à comprendre à quel point la décision est sensible au compromis entre ajustement et complexité.
+
+## L'AIC3
+
+L'**AIC3** est une variante de l'AIC qui remplace la pénalité $2p$ par $3p$ :
+
+$$
+AIC3=-2\ell+3p.
+$$
+
+Sa pénalisation de la complexité est donc plus forte que celle de l'AIC classique.
+
+Dans une comparaison de solutions, on recherche là encore la valeur la plus faible.
+
+AIC, AIC3, BIC, saBIC et CAIC peuvent ainsi être vus comme différentes façons de poser la même question : **combien l'amélioration de l'ajustement doit-elle être importante pour justifier les paramètres ajoutés par une classe supplémentaire?**
+
+::: {.callout-note title="Dans LatentClass"}
+LatentClass calcule actuellement l'AIC et le BIC. Le saBIC, le CAIC et l'AIC3 sont présentés dans ce chapitre parce qu'ils sont fréquemment rencontrés dans la littérature sur la LCA et qu'il est utile de savoir les reconnaître et les interpréter, mais ils ne font pas partie des sorties de l'application pour l'instant.
+:::
+
+## Ne pas transformer les critères en concours électoral
+
+Une pratique tentante consiste à compter combien de critères favorisent chaque solution.
+
+L'exemple suivant est purement théorique et mobilise volontairement l'ensemble des cinq critères, y compris ceux que LatentClass ne calcule pas actuellement, pour illustrer le raisonnement général :
+
+- AIC : quatre classes;
+- AIC3 : trois classes;
+- BIC : trois classes;
+- saBIC : quatre classes;
+- CAIC : trois classes.
+
+On pourrait conclure : « trois critères contre deux, donc trois classes ».
+
+Cette façon de faire est trop mécanique.
+
+Les critères ne constituent pas cinq réplications indépendantes d'une même expérience. Ils sont calculés à partir de la même log-vraisemblance et du même nombre de paramètres, avec des pénalités différentes.
+
+Leur désaccord révèle surtout une zone d'incertitude dans le compromis entre ajustement et parcimonie. Il faut alors examiner plus attentivement ce que les solutions concurrentes produisent réellement.
+
+## Comparer des modèles adjacents
+
+Une autre approche consiste à demander si le passage de $K-1$ à $K$ classes apporte une amélioration suffisamment importante.
+
+Cette logique diffère légèrement de celle des critères d'information.
+
+Un critère comme le BIC attribue une valeur à chaque modèle, puis on compare les valeurs. Un test de modèles adjacents pose plutôt une question du type :
+
+> La solution à $K$ classes améliore-t-elle suffisamment l'ajustement par rapport à la solution à $K-1$ classes?
+
+En LCA, cette comparaison est plus délicate que dans certains modèles classiques. Les conditions usuelles du test du rapport de vraisemblance ne sont pas toujours satisfaites lorsqu'on compare des modèles comportant des nombres différents de classes.
+
+C'est pourquoi des procédures particulières comme le **LMR** et le **BLRT** sont utilisées. Une étude de simulation de grande envergure comparant leurs performances respectives à celles des critères d'information a d'ailleurs contribué à établir ces recommandations dans la littérature [@nylund2007].
+
+## Le test LMR
+
+Le **Lo-Mendell-Rubin test**, ou LMR, proposé par @lo2001, compare une solution à $K$ classes à une solution comportant une classe de moins.
+
+Son interprétation générale est la suivante.
+
+Une petite valeur de $p$ fournit des arguments contre la solution à $K-1$ classes et en faveur de l'amélioration apportée par la solution à $K$ classes.
+
+Une valeur de $p$ non significative suggère que l'ajout de la classe supplémentaire n'apporte pas une amélioration suffisamment convaincante selon ce test.
+
+Par exemple, si le passage de deux à trois classes donne
+
+$$
+p=0.004,
+$$
+
+alors que le passage de trois à quatre classes donne
+
+$$
+p=0.31,
+$$
+
+le LMR fournit des arguments en faveur de trois classes plutôt que deux, mais pas en faveur de quatre plutôt que trois.
+
+Cette logique est intuitive, mais le LMR ne doit pas devenir un arbitre unique. Comme tout test, son comportement dépend des données, de la taille de l'échantillon et des caractéristiques des modèles comparés.
+
+## Le BLRT
+
+Le **Bootstrap Likelihood Ratio Test**, ou BLRT, compare également une solution à $K$ classes à une solution à $K-1$ classes.
+
+Son idée est particulièrement intéressante parce que la distribution de référence du test est construite par simulation bootstrap plutôt que supposée directement à partir d'une approximation théorique simple.
+
+On part du modèle à $K-1$ classes, puis on génère de nombreux jeux de données selon ce modèle. Pour chacun, on ajuste les modèles concurrents et on examine l'amélioration de la vraisemblance obtenue en ajoutant une classe.
+
+On peut alors déterminer si l'amélioration observée dans les vraies données est inhabituelle par rapport à ce qui serait attendu si le modèle à $K-1$ classes était adéquat.
+
+Une petite valeur de $p$ indique que le modèle à $K$ classes améliore significativement l'ajustement par rapport au modèle à $K-1$ classes selon cette procédure.
+
+## Pourquoi le BLRT est-il coûteux?
+
+Le principe du bootstrap implique de répéter un grand nombre de fois une estimation qui peut elle-même nécessiter plusieurs départs aléatoires et de nombreuses itérations.
+
+Le coût informatique augmente donc rapidement.
+
+Si un seul ajustement d'une LCA complexe demande déjà un certain temps, répéter cette opération sur de nombreux échantillons bootstrap peut devenir beaucoup plus exigeant. Les exigences de puissance statistique et de taille d'échantillon propres au BLRT ont d'ailleurs fait l'objet d'une étude méthodologique détaillée [@dziak2014].
+
+C'est pourquoi le BLRT doit être considéré comme une procédure statistique substantielle, et non comme un simple nombre que l'interface peut recalculer instantanément à chaque modification.
+
+::: {.callout-note title="Dans LatentClass"}
+LatentClass fournit des outils de comparaison comprenant le **LMR** et le **BLRT**. Le BLRT est plus coûteux en calcul parce qu'il repose sur des réestimations bootstrap. Il complète les critères d'information; il ne remplace pas l'examen de la stabilité et de l'interprétabilité des solutions.
+:::
+
+## Comment les classes se transforment-elles lorsque $K$ augmente?
+
+Les critères d'information et les tests de comparaison indiquent si une solution plus complexe paraît statistiquement avantageuse. Ils ne montrent cependant pas **ce que l'ajout d'une classe fait concrètement à la classification des observations**.
+
+Deux passages de trois à quatre classes peuvent, par exemple, produire des variations semblables du BIC tout en correspondant à des transformations très différentes. Dans un cas, une classe de la solution à trois classes peut se subdiviser assez proprement en deux groupes, tandis que les autres classes demeurent presque intactes. Dans un autre, les observations de plusieurs classes peuvent être largement redistribuées entre les quatre classes de la nouvelle solution.
+
+Ces deux situations n'ont pas la même signification. La première évoque surtout un **raffinement** d'une structure déjà présente. La seconde suggère une **réorganisation** plus générale de la partition.
+
+### Le diagramme d'évolution des classes
+
+LatentClass permet maintenant d'examiner cette transformation dans **Sélection du modèle > Tests statistiques > Évolution des classes**. Le graphique relie les classifications modales obtenues pour les solutions successives. Dans l'application actuelle, les solutions disponibles sont disposées de gauche à droite selon leur nombre de classes et chaque bande représente un ensemble d'observations qui suivent le même passage d'une classe à une autre.
+
+La largeur d'une bande est proportionnelle au nombre d'observations concernées. Une bande large indique donc qu'une partie importante de l'échantillon suit cette transition; une bande très mince correspond à un nombre plus faible d'observations.
+
+Le graphique répond ainsi à une question différente de celle du BIC :
+
+> **Lorsque j'ajoute une classe, où apparaît exactement la complexité supplémentaire?**
+
+### Une subdivision relativement nette
+
+Considérons une situation où, entre les solutions à trois et quatre classes, deux classes conservent presque tous leurs membres tandis qu'une troisième se divise en deux groupes importants.
+
+Une telle configuration suggère que la solution à quatre classes **raffine principalement une classe déjà présente**. Elle ne signifie pas pour autant que quatre classes doivent être retenues. Il faut encore déterminer si les deux sous-groupes nouvellement distingués possèdent des profils conditionnels suffisamment différents, s'ils sont de taille raisonnable et si les autres indices soutiennent cette complexité supplémentaire.
+
+![Exemple de raffinement relativement local des classes lorsque le nombre de classes augmente.](images/chap5-transition-raffinement.png){#fig-transition-raffinement fig-align="center" width="95%"}
+
+Dans cet exemple, le passage d'une solution à l'autre conserve une continuité assez nette. La solution à deux classes fait apparaître une grande classe et une classe plus petite. Lors du passage à trois classes, la grande classe fournit l'essentiel des observations de deux classes de la nouvelle solution, tandis que la classe plus petite demeure beaucoup plus stable. Le passage de trois à quatre classes poursuit surtout ce processus de subdivision : certaines classes conservent une part importante de leurs observations alors qu'une partie d'une classe plus importante forme un groupe supplémentaire.
+
+La @fig-transition-raffinement illustre donc une structure **relativement emboîtée**. La complexité supplémentaire ne provient pas d'une redistribution générale de toutes les observations entre des profils entièrement nouveaux; elle apparaît surtout par la subdivision de groupes déjà présents. C'est précisément le type de graphique qui invite à comparer ensuite les probabilités conditionnelles des classes « parentes » et des classes issues de leur subdivision.
+
+Cette continuité ne suffit cependant pas à justifier la solution la plus complexe. Si deux classes issues d'une subdivision présentent des profils conditionnels presque identiques, l'ajout d'une classe peut simplement découper plus finement un même profil sans apporter d'interprétation substantielle nouvelle. À l'inverse, si leurs profils diffèrent clairement sur plusieurs indicateurs et que leurs tailles demeurent raisonnables, le raffinement visible dans le diagramme devient un argument supplémentaire en faveur de la solution plus détaillée.
+
+### Une réorganisation importante
+
+Une situation très différente apparaît lorsque plusieurs bandes se croisent fortement et que les membres de plusieurs classes de la solution précédente sont redistribués entre plusieurs classes de la solution suivante.
+
+Le passage à $K+1$ classes ne correspond alors plus simplement à la découverte d'un sous-groupe au sein d'une classe existante. La nouvelle solution propose une organisation sensiblement différente des observations. Cette réorganisation n'invalide pas automatiquement la solution plus complexe, mais elle indique que la structure est moins hiérarchique et que l'interprétation du changement demande davantage de prudence.
+
+![Exemple de réorganisation plus importante de la classification entre des solutions successives.](images/chap5-transition-reorganisation.png){#fig-transition-reorganisation fig-align="center" width="95%"}
+
+La @fig-transition-reorganisation présente une situation sensiblement différente. Dès le passage de deux à trois classes, les observations des deux classes antérieures participent à la nouvelle organisation : les flux ne correspondent plus à la simple subdivision d'une seule classe pendant que l'autre resterait intacte. Un croisement important apparaît au centre du diagramme, ce qui montre que la solution à trois classes recompose en partie la partition obtenue avec deux classes.
+
+La transition de trois à quatre classes conserve certaines continuités, mais plusieurs ramifications demeurent visibles. Le contraste devient particulièrement instructif entre quatre et cinq classes : plusieurs classes de la solution à quatre classes alimentent différentes classes de la solution à cinq classes. La cinquième classe ne peut donc pas être décrite simplement comme un sous-groupe détaché d'une seule classe préexistante.
+
+Il ne s'agit pas pour autant d'un « chaos » complet. Certaines bandes demeurent épaisses et relativement continues, ce qui indique que des portions importantes de la classification restent stables. Le graphique montre plutôt une structure **moins simplement hiérarchique** que dans la @fig-transition-raffinement : certaines composantes persistent, tandis que d'autres sont recomposées lorsque le modèle gagne en complexité.
+
+Cette configuration commande une interprétation plus prudente de la solution la plus complexe. Avant de considérer la cinquième classe comme une classe substantiellement nouvelle, il faut examiner ses probabilités conditionnelles et déterminer si elle possède réellement un profil distinct. Il faut également vérifier la qualité de classification : une redistribution importante peut être compatible avec une structure réellement plus riche, mais elle peut aussi apparaître lorsque plusieurs classes sont mal séparées et que de nombreuses observations ont des appartenances postérieures incertaines.
+
+### Comparer les deux exemples
+
+Les deux figures montrent pourquoi le diagramme doit être lu comme un **complément** aux critères numériques. Dans la @fig-transition-raffinement, l'ajout de classes ressemble surtout à un approfondissement progressif d'une organisation déjà visible. Dans la @fig-transition-reorganisation, les solutions successives proposent des partitions davantage recomposées. Un même gain de vraisemblance ou une variation comparable du BIC pourrait donc cacher des transformations structurelles très différentes.
+
+Le diagramme ne dit pas laquelle de ces transformations est « bonne ». Il permet plutôt de formuler la question pertinente pour la suite de l'analyse. Dans le premier cas : **la subdivision révèle-t-elle deux profils réellement distincts?** Dans le second : **la réorganisation produit-elle une solution plus cohérente et interprétable, ou reflète-t-elle surtout une séparation incertaine des observations?** Les profils conditionnels, les tailles de classes, les probabilités postérieures et les autres critères de sélection permettent ensuite de répondre à ces questions.
+
+## Relier les tests, les transitions et les probabilités
+
+Les outils examinés jusqu'ici peuvent facilement donner l'impression de fournir une série d'informations séparées : d'un côté le BIC, de l'autre le LMR et le BLRT, puis un diagramme de transitions, l'entropie, les probabilités postérieures et enfin les profils des classes. Cette manière de les lire serait pourtant trompeuse. **Tous ces résultats décrivent, sous des angles différents, la même structure probabiliste estimée.**
+
+C'est l'une des idées les plus importantes pour comprendre la sélection du nombre de classes. Choisir $K$ ne consiste pas à trouver le « bon indice » auquel on pourrait déléguer la décision. Il s'agit de déterminer si la complexité supplémentaire introduite lorsque l'on passe de $K-1$ à $K$ classes produit une amélioration statistique, une transformation intelligible de la partition, une classification suffisamment nette et des profils substantiellement distincts.
+
+### Une même transition examinée sous plusieurs angles
+
+Considérons le passage d'une solution à $K-1$ classes à une solution à $K$ classes. Plusieurs questions différentes peuvent être posées à propos de cette même transition.
+
+Le **LMR et le BLRT** s'intéressent principalement au gain d'ajustement. Ils demandent si la solution plus complexe améliore suffisamment la vraisemblance par rapport à la solution comportant une classe de moins.
+
+Le **diagramme d'évolution des classes** montre ce que cette complexité supplémentaire fait à la classification modale. Il permet de voir où apparaissent les nouvelles distinctions : une classe est-elle principalement subdivisée, plusieurs classes sont-elles recomposées, ou certaines parties de la solution demeurent-elles presque inchangées?
+
+Les **probabilités postérieures** renseignent sur la netteté de ces affectations. Elles permettent de savoir si les observations représentées dans les différentes branches du diagramme sont fortement associées à leur classe modale ou si leur classement repose sur des probabilités presque ex aequo.
+
+Enfin, les **probabilités conditionnelles de réponse** permettent de revenir au contenu des classes. Elles indiquent si les groupes nouvellement distingués correspondent effectivement à des profils de réponse différents et, le cas échéant, sur quels indicateurs ils se distinguent.
+
+On peut donc résumer le raisonnement par quatre questions complémentaires :
+
+1. **LMR et BLRT — L'amélioration est-elle statistiquement appuyée?**
+2. **Diagramme de transitions — Où et comment la partition se transforme-t-elle?**
+3. **Probabilités postérieures — Cette nouvelle classification est-elle nette ou incertaine?**
+4. **Profils conditionnels — Les nouvelles classes correspondent-elles à des profils réellement distincts et interprétables?**
+
+Ces questions ne se remplacent pas. Elles s'enchaînent.
+
+La @fig-convergence-k résume cette logique. Tous les résultats partent du même changement de modèle — le passage de $K-1$ à $K$ classes — mais chacun éclaire une dimension différente de ce changement. La décision finale repose sur leur convergence plutôt que sur une trajectoire directe allant d'un seul indice vers le choix de $K$.
+
+
+```{dot}
+//| label: fig-convergence-k
+//| fig-cap: "Une lecture intégrée du passage de K−1 à K classes."
+//| fig-align: center
+//| echo: false
+
+digraph {
+  graph [
+    layout = dot,
+    rankdir = TB,
+    nodesep = 0.45,
+    ranksep = 0.70,
+    size = "9,6!"
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 16,
+    margin = "0.22,0.16"
+  ]
+
+  edge [
+    arrowsize = 0.9,
+    penwidth = 1.2
+  ]
+
+  A [label = "Modèle probabiliste de mélange"]
+  B [label = "Passage de K−1 à K classes"]
+
+  C [label = "Ajustement et parcimonie\nBIC · LMR · BLRT"]
+  D [label = "Transformation de la partition\nDiagramme d'évolution des classes"]
+  E [label = "Netteté des affectations\nProbabilités postérieures · Entropie"]
+  F [label = "Signification des classes\nProbabilités conditionnelles · Profils"]
+
+  G [label = "Convergence des preuves"]
+  H [label = "Choix argumenté de K"]
+
+  A -> B
+
+  B -> C
+  B -> D
+  B -> E
+  B -> F
+
+  C -> G
+  D -> G
+  E -> G
+  F -> G
+
+  G -> H
+}
+```
+
+La figure ne doit pas être interprétée comme un algorithme mécanique. Une information peut contredire les autres, et cette contradiction est elle-même informative. Elle oblige à comprendre pourquoi une solution améliore l'ajustement sans nécessairement améliorer la séparation, ou pourquoi une subdivision apparemment nette ne produit pas des profils substantiellement différents.
+
+### Pourquoi ces résultats sont-ils liés?
+
+Le lien entre ces outils est plus profond qu'une simple juxtaposition de diagnostics.
+
+La LCA est un modèle de mélange. Pour une observation possédant un profil de réponses $\mathbf{Y}$, le modèle combine la probabilité a priori d'appartenir à chaque classe et la probabilité d'observer ce profil conditionnellement à cette classe. Ces éléments déterminent la vraisemblance du modèle. Ils déterminent également, après estimation, les probabilités postérieures
+
+$$
+P(C=c\mid \mathbf{Y}).
+$$
+
+Le LMR et le BLRT comparent des modèles dont les vraisemblances résultent de cette structure probabiliste. Les probabilités postérieures proviennent du même modèle estimé. La classification modale utilisée par le diagramme est ensuite obtenue en retenant, pour chaque observation, la classe dont la probabilité postérieure est maximale :
+
+$$
+\widehat{C}_i
+=
+\arg\max_c
+P(C_i=c\mid \mathbf{Y}_i).
+$$
+
+Le diagramme de transitions est donc, en quelque sorte, une **projection discrète** d'une information probabiliste plus riche. Il montre comment changent les classes modales d'une solution à l'autre, mais derrière chaque bande se trouvent des probabilités postérieures qui peuvent être très différentes.
+
+Ainsi, LMR, BLRT, probabilités postérieures et diagramme ne décrivent pas quatre phénomènes indépendants. Ils constituent différentes fenêtres ouvertes sur les conséquences de l'ajout d'une classe.
+
+### Deux diagrammes semblables peuvent cacher des classifications très différentes
+
+Cette relation avec les probabilités postérieures permet de comprendre une limite importante du diagramme.
+
+Supposons que, lors du passage de trois à quatre classes, une classe se divise en deux branches très nettes. Visuellement, le diagramme pourrait donner l'impression d'une subdivision convaincante. Considérons cependant deux observations appartenant aux deux nouvelles branches.
+
+Dans une première situation, leurs probabilités maximales pourraient être très élevées :
+
+$$
+P(C=1\mid \mathbf{Y})=0.96,
+\qquad
+P(C=2\mid \mathbf{Y})=0.03,
+\qquad
+P(C=3\mid \mathbf{Y})=0.01.
+$$
+
+Une telle observation est associée assez nettement à C1.
+
+Dans une seconde situation, les deux probabilités les plus élevées pourraient être presque identiques :
+
+$$
+P(C=1\mid \mathbf{Y})=0.51,
+\qquad
+P(C=2\mid \mathbf{Y})=0.48,
+\qquad
+P(C=3\mid \mathbf{Y})=0.01.
+$$
+
+Cette observation sera elle aussi placée entièrement dans C1 par la classification modale. Dans le diagramme, elle contribue donc à une bande exactement comme l'observation classée avec une probabilité de 0.96.
+
+Pourtant, les deux situations sont statistiquement très différentes. Dans la première, l'affectation est nette. Dans la seconde, une variation minime des données ou des paramètres estimés pourrait faire basculer l'observation dans C2.
+
+La @fig-modale-incertitude rend cette perte d'information explicite. Les deux observations aboutissent à la même classe modale et seraient donc représentées dans le même flux du diagramme, alors que la force de leur appartenance à C1 est radicalement différente.
+
+```{dot}
+//| label: fig-modale-incertitude
+//| fig-cap: "Deux profils d'incertitude différents peuvent produire la même classification modale."
+//| fig-align: center
+//| echo: false
+
+digraph {
+  graph [
+    layout = dot,
+    rankdir = TB,
+    nodesep = 0.65,
+    ranksep = 0.55
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 18,
+    margin = "0.25,0.18"
+  ]
+
+  edge [
+    arrowsize = 0.9,
+    penwidth = 1.2
+  ]
+
+  A [label = "Observation A\nC1 = 0,96 · C2 = 0,03 · C3 = 0,01"]
+  B [label = "Observation B\nC1 = 0,51 · C2 = 0,48 · C3 = 0,01"]
+
+  C [label = "Classe modale = C1\naffectation nette"]
+  D [label = "Classe modale = C1\naffectation incertaine"]
+
+  E [label = "Même classe modale\nmême destination dans le diagramme"]
+
+  F [label = "Le diagramme conserve l'affectation\nmais masque le degré d'incertitude"]
+
+  A -> C
+  B -> D
+
+  C -> E
+  D -> E
+
+  E -> F
+
+  { rank = same; A; B }
+  { rank = same; C; D }
+}
+```
+
+C'est pourquoi une subdivision visuellement propre doit toujours être confrontée aux probabilités postérieures, à l'entropie et aux autres indicateurs de séparation. **La géométrie du diagramme ne suffit pas à mesurer la certitude de classification.**
+
+### Quand les différents résultats racontent la même histoire
+
+La situation la plus facile à défendre est celle où plusieurs sources d'information convergent.
+
+Imaginons que le passage de trois à quatre classes soit appuyé par le LMR et le BLRT. Le diagramme montre qu'une classe de la solution à trois classes se subdivise en deux groupes relativement nets, tandis que les autres classes demeurent largement stables. Les probabilités postérieures maximales restent élevées et l'entropie indique une bonne séparation. Enfin, les probabilités conditionnelles montrent que les deux nouvelles classes possèdent des profils clairement différents sur plusieurs indicateurs.
+
+Dans ce cas, les résultats forment un **tout cohérent**. Le gain de vraisemblance détecté par les tests correspond à une transformation visible de la classification; cette transformation repose sur des affectations relativement nettes; et les classes nouvellement distinguées possèdent un contenu interprétable.
+
+Aucun de ces résultats ne prouve à lui seul que quatre classes constituent la « vérité ». Leur convergence rend toutefois la solution à quatre classes beaucoup plus convaincante qu'une décision fondée uniquement sur le minimum d'un critère d'information.
+
+### Quand l'amélioration statistique ne produit pas une bonne classification
+
+Une situation plus délicate peut se produire lorsque le LMR ou le BLRT appuie l'ajout d'une classe, alors que les autres résultats sont moins convaincants.
+
+Le diagramme peut montrer une redistribution importante des observations entre plusieurs classes. Les probabilités postérieures maximales peuvent diminuer, l'entropie se détériorer et les nouveaux profils conditionnels demeurer très semblables à ceux de classes déjà présentes.
+
+Le message est alors subtil : **le modèle à $K$ classes peut mieux reproduire les données sans produire une partition substantiellement plus utile**.
+
+Cette possibilité est essentielle. La vraisemblance récompense la capacité du modèle à reproduire les observations. Une classe supplémentaire augmente sa flexibilité et peut capter des nuances de la distribution des réponses. Mais une amélioration de l'ajustement ne garantit pas que la nouvelle classe corresponde à un profil suffisamment distinct pour mériter une interprétation autonome.
+
+Avec de grands échantillons, cette distinction mérite une attention particulière : une amélioration relativement modeste peut devenir statistiquement détectable sans nécessairement produire une différence substantiellement importante.
+
+### Quand le diagramme paraît convaincant mais que les tests ne le sont pas
+
+L'inverse est également possible. Un diagramme peut montrer une subdivision visuellement très nette alors que le LMR ou le BLRT n'apporte pas d'appui clair à la solution plus complexe.
+
+Il serait alors incorrect de conclure que la nouvelle classe est justifiée simplement parce que les branches du diagramme sont « belles ». Une solution à $K$ classes a précisément été ajustée pour produire $K$ classes. Le diagramme montrera nécessairement comment cette solution répartit les observations.
+
+Autrement dit, **le graphique décrit la conséquence de l'ajout d'une classe; il ne démontre pas que cet ajout était nécessaire**.
+
+Si les tests ne soutiennent pas clairement l'amélioration, si le BIC favorise la solution plus parcimonieuse et si les profils nouvellement séparés sont très semblables, une subdivision visuellement ordonnée peut simplement montrer comment un groupe a été découpé par un modèle plus complexe.
+
+### Quand le BIC et les tests ne sont pas d'accord
+
+Le BIC, le LMR et le BLRT n'ont pas exactement le même rôle. Il est donc tout à fait possible qu'ils ne désignent pas le même nombre de classes.
+
+Supposons, par exemple, que le BIC atteigne son minimum à trois classes, mais que le BLRT indique encore une amélioration lors du passage de trois à quatre classes. La décision ne devrait pas être réduite à un affrontement entre deux nombres.
+
+Il faut alors demander ce que produit concrètement la quatrième classe. Le diagramme montre-t-il une subdivision cohérente? Les probabilités postérieures restent-elles élevées? Les profils des deux classes résultantes sont-ils clairement différents? La nouvelle classe est-elle suffisamment grande et stable pour être interprétée?
+
+Si toutes ces informations soutiennent la quatrième classe, il devient possible de défendre une solution à quatre classes malgré un BIC légèrement favorable à trois classes. Si, au contraire, la quatrième classe est petite, mal séparée, issue d'une redistribution incertaine et difficile à distinguer substantiellement, la parcimonie indiquée par le BIC devient beaucoup plus persuasive.
+
+Le désaccord entre indices n'est donc pas seulement un problème à résoudre. Il peut être **une invitation à comprendre plus profondément ce que les solutions concurrentes font aux données**.
+
+### Le rôle particulier du BIC
+
+LatentClass utilise le BIC comme principal critère de sélection automatique parmi les solutions admissibles. Ce choix fournit un repère cohérent et parcimonieux, particulièrement utile pour éviter qu'une application automatique ne sélectionne une solution sur la base d'une accumulation arbitraire de critères.
+
+Mais le mot important est **repère**.
+
+Le minimum du BIC indique la solution que ce critère préfère compte tenu du compromis qu'il établit entre ajustement et complexité. Il ne répond pas directement aux questions suivantes : les classes sont-elles bien séparées? Les observations changent-elles massivement de classification lorsque $K$ augmente? La classe supplémentaire correspond-elle à une subdivision cohérente? Les nouveaux profils sont-ils substantiellement différents? Les affectations individuelles sont-elles certaines?
+
+C'est pourquoi le modèle recommandé automatiquement par LatentClass constitue un **point de départ pour l'interprétation**, et non une décision qu'il faudrait accepter mécaniquement.
+
+::: {.callout-important title="Le choix de K est une décision convergente"}
+Une solution convaincante ne se réduit pas au plus petit BIC. On cherche plutôt une **convergence de preuves** : amélioration de l'ajustement, comparaison favorable avec la solution plus simple, transformation compréhensible de la classification, probabilités postérieures suffisamment nettes, classes de taille raisonnable et profils conditionnels substantiellement distincts.
+
+Lorsque ces éléments racontent la même histoire, la décision devient plus solide. Lorsqu'ils divergent, cette divergence doit être examinée et expliquée plutôt que masquée par l'application automatique d'un seul critère.
+:::
+
+### Une démarche intégrée pour comparer $K-1$ et $K$
+
+Lorsqu'une solution à $K$ classes semble constituer une candidate sérieuse, une démarche particulièrement informative consiste à revenir systématiquement à la solution à $K-1$ classes et à examiner la transition entre les deux.
+
+Commencez par les critères d'information. Le BIC diminue-t-il suffisamment pour favoriser $K$? Les autres critères racontent-ils une histoire semblable?
+
+Examinez ensuite le LMR et, lorsque son coût de calcul est justifié, le BLRT. L'amélioration de la vraisemblance est-elle appuyée par ces comparaisons?
+
+Regardez alors le diagramme d'évolution des classes. **Où la nouvelle classe apparaît-elle?** Une classe est-elle subdivisée? Plusieurs classes sont-elles recomposées? Certaines demeurent-elles pratiquement intactes?
+
+Passez ensuite aux probabilités postérieures et aux mesures de séparation. **Les nouvelles affectations sont-elles nettes?** Une branche importante du diagramme peut être beaucoup moins convaincante si elle est constituée principalement d'observations dont les deux plus fortes probabilités postérieures sont très proches.
+
+Enfin, examinez les probabilités conditionnelles. **Qu'est-ce qui distingue réellement les nouvelles classes?** Si l'on ne peut pas décrire clairement les différences entre leurs profils de réponse, l'intérêt substantiel de la complexité supplémentaire devient difficile à défendre.
+
+Cette séquence relie directement l'ajustement statistique, la transformation de la classification, son incertitude et son interprétation.
+
+### Revenir aux deux exemples
+
+Cette lecture intégrée enrichit l'interprétation des deux diagrammes précédents.
+
+Dans la @fig-transition-raffinement, la structure relativement emboîtée suggère que l'ajout de classes raffine surtout des groupes déjà présents. La question suivante n'est donc pas simplement de savoir si le BIC diminue. Il faut déterminer si les subdivisions visibles sont appuyées par les tests, si les observations des nouvelles branches présentent des probabilités postérieures suffisamment nettes et si les profils conditionnels des classes issues de la subdivision sont réellement différents.
+
+Dans la @fig-transition-reorganisation, l'enjeu est différent. Comme plusieurs classes contribuent à la recomposition des solutions plus complexes, les probabilités postérieures deviennent particulièrement importantes. Des flux croisés accompagnés d'une bonne séparation pourraient indiquer qu'un modèle plus complexe réorganise les observations de manière plus cohérente. Les mêmes flux accompagnés de nombreuses probabilités postérieures proches les unes des autres suggéreraient plutôt une frontière instable entre les classes.
+
+Le graphique prend donc tout son sens lorsqu'il est lu **avec** les tests et les probabilités, et non à côté d'eux.
+
+### Les numéros de classes ne sont pas des identités
+
+Il serait tentant de suivre directement « C1 » d'une colonne à l'autre. Ce raisonnement serait incorrect.
+
+Les étiquettes des classes sont arbitraires. La classe C1 d'une solution à deux classes n'a aucune raison mathématique d'être la même classe que C1 dans une solution à trois classes. Chaque modèle est estimé séparément et peut numéroter des profils comparables différemment.
+
+Pour rendre le diagramme plus lisible, LatentClass réordonne l'affichage des classes de chaque solution de manière à maximiser la continuité visuelle avec la solution précédente. Cet appariement modifie **l'ordre d'affichage**, mais ni les classifications modales produites par les modèles, ni les effectifs représentés par les bandes.
+
+Cette précaution réduit les croisements qui seraient dus uniquement à une permutation arbitraire des étiquettes. Elle ne transforme toutefois pas les classes de solutions différentes en une même entité suivie longitudinalement.
+
+### Le diagramme repose sur la classification modale
+
+Une autre limite est fondamentale. Pour chaque solution, le diagramme utilise la **classe modale**, c'est-à-dire la classe possédant la probabilité postérieure la plus élevée pour une observation. Il ne représente donc pas toute l'information contenue dans les probabilités postérieures.
+
+Supposons qu'une observation ait les probabilités postérieures suivantes dans une solution :
+
+$$
+P(C=1\mid \mathbf{Y})=0.51,
+\qquad
+P(C=2\mid \mathbf{Y})=0.49.
+$$
+
+Elle sera représentée entièrement dans C1, comme une observation dont les probabilités seraient plutôt
+
+$$
+P(C=1\mid \mathbf{Y})=0.99,
+\qquad
+P(C=2\mid \mathbf{Y})=0.01.
+$$
+
+Le diagramme ne montre pas cette différence d'incertitude. Les probabilités postérieures et la qualité de classification devront donc être examinées séparément; elles seront étudiées plus en détail au chapitre consacré à la classification.
+
+::: {.callout-important title="Un outil exploratoire, pas un nouveau test de sélection"}
+Le diagramme d'évolution des classes ne fournit ni valeur de $p$ ni critère d'information. Une subdivision visuellement nette n'est pas une preuve qu'il faut ajouter une classe, et une réorganisation importante ne prouve pas que la solution plus complexe est mauvaise. Le graphique sert à **comprendre la nature du changement entre les solutions**. Il doit être interprété avec le BIC, les tests de comparaison, les profils des classes, leur taille, leur séparation et leur interprétabilité.
+:::
+
+### Trois questions pour lire le graphique
+
+Une lecture utile consiste à se demander successivement ce qui demeure stable, ce qui se subdivise et ce qui est redistribué. Une classe qui conserve presque tous ses membres possède une certaine continuité de classification. Une classe qui se divise en deux bandes importantes peut révéler une sous-structure. Des flux provenant de plusieurs classes et se recomposant dans plusieurs autres signalent plutôt une réorganisation plus profonde.
+
+La question finale demeure substantielle : **la nouvelle organisation révèle-t-elle des profils réellement différents et utiles pour comprendre les données?** Le diagramme montre où chercher cette différence; les probabilités conditionnelles permettent ensuite de déterminer ce qu'elle signifie.
+
+## Que faire lorsque le BLRT continue à favoriser davantage de classes?
+
+Dans certaines situations, un test peut continuer à indiquer qu'une classe supplémentaire améliore significativement l'ajustement.
+
+Cela ne signifie pas nécessairement que l'on doit continuer à ajouter des classes sans limite.
+
+Avec un échantillon important, une amélioration relativement modeste peut devenir statistiquement détectable. Une nouvelle classe peut aussi servir à absorber une dépendance locale, quelques profils rares ou une hétérogénéité très fine qui n'est pas substantiellement utile.
+
+Il faut donc distinguer **amélioration statistiquement détectable** et **amélioration suffisamment importante pour justifier une nouvelle représentation de la population**.
+
+## La taille des classes
+
+Une solution statistiquement favorable peut produire une très petite classe.
+
+Cette situation mérite une attention particulière.
+
+Une petite classe n'est pas automatiquement invalide. Dans certaines recherches, un profil rare peut être précisément celui qui présente le plus grand intérêt.
+
+Mais il faut se demander :
+
+- la classe est-elle stable?
+- possède-t-elle un profil distinct et interprétable?
+- apparaît-elle de manière comparable avec différents départs ou échantillons?
+- repose-t-elle sur une poignée de profils atypiques?
+- sa présence modifie-t-elle substantiellement la compréhension du phénomène?
+
+Une classe de 3 % peut être scientifiquement importante ou statistiquement fragile. Le pourcentage seul ne permet pas de trancher.
+
+## La séparation entre les classes
+
+Une bonne solution ne se résume pas au nombre de classes. Il faut également examiner à quel point celles-ci sont distinctes.
+
+Si deux classes possèdent des probabilités conditionnelles presque identiques sur tous les indicateurs, leur séparation substantielle est faible.
+
+À l'inverse, des profils clairement différents peuvent fournir une représentation beaucoup plus intelligible de l'hétérogénéité.
+
+La séparation se manifeste également dans les probabilités postérieures. Lorsque les classes sont bien distinctes, les observations tendent à avoir une probabilité élevée pour une classe et faible pour les autres. Lorsque les classes se chevauchent fortement, les probabilités d'appartenance sont plus ambiguës.
+
+Des mesures comme l'entropie résument certains aspects de cette séparation. Nous les étudierons plus précisément au chapitre consacré aux probabilités postérieures et à la classification.
+
+Pour le moment, retenons simplement qu'une classe supplémentaire qui divise artificiellement un profil existant en deux groupes très semblables peut être moins convaincante qu'une classe qui révèle une configuration véritablement différente.
+
+## L'interprétabilité
+
+L'interprétabilité n'est pas un prétexte permettant d'ignorer les statistiques. Elle constitue néanmoins une dimension essentielle d'un modèle latent.
+
+Une solution est substantiellement interprétable lorsque les profils peuvent être décrits à partir des indicateurs sans inventer des propriétés absentes des données.
+
+Supposons qu'un modèle à trois classes révèle :
+
+- un profil à probabilités élevées sur presque tous les comportements préventifs;
+- un profil à probabilités faibles sur presque tous;
+- un profil caractérisé par une activité physique élevée mais une faible utilisation des services de prévention.
+
+La troisième classe apporte une distinction qualitative claire.
+
+Si un modèle à quatre classes divise simplement la première classe en deux sous-groupes dont les probabilités diffèrent de quelques centièmes sans configuration substantielle nouvelle, le gain interprétatif est beaucoup moins évident.
+
+La question n'est donc pas « puis-je inventer un nom pour chaque classe? », mais plutôt **la nouvelle classe représente-t-elle une configuration suffisamment distincte et défendable?**
+
+## La stabilité de la solution
+
+Une classe convaincante devrait idéalement ne pas dépendre d'un équilibre numérique extrêmement fragile.
+
+Nous avons déjà vu l'importance des départs aléatoires pour retrouver la meilleure log-vraisemblance. La stabilité peut aussi être examinée plus largement : les profils demeurent-ils semblables lorsque l'effort d'estimation est augmenté? Une classe disparaît-elle ou change-t-elle radicalement lorsque les conditions d'estimation varient légèrement?
+
+Une solution instable doit être interprétée avec prudence, même si son BIC est légèrement inférieur.
+
+Cette idée est particulièrement importante lorsque deux solutions ont des critères d'information très proches. Une petite différence numérique ne devrait pas masquer une différence importante de stabilité ou de clarté substantielle.
+
+## Les degrés de liberté restent une limite structurelle
+
+Le chapitre précédent a montré qu'une solution peut être saturée ou surparamétrée.
+
+Cette information doit rester présente pendant la sélection.
+
+Une solution plus complexe peut afficher une excellente log-vraisemblance précisément parce qu'elle dispose de presque autant, ou de davantage, de paramètres que la distribution observée ne contient d'informations indépendantes.
+
+Un modèle à degrés de liberté négatifs ne devrait donc pas être retenu automatiquement parce qu'un critère numérique semble avantageux.
+
+Dans LatentClass, les modèles à degrés de liberté négatifs sont exclus de la sélection automatique fondée sur le BIC. Cette règle empêche qu'une solution structurellement inadmissible soit désignée comme modèle recommandé uniquement parce que son ajustement apparent est favorable.
+
+## La logique de sélection utilisée dans LatentClass
+
+LatentClass compare plusieurs solutions et utilise le **BIC comme critère principal de sélection automatique parmi les modèles admissibles**.
+
+Ce choix fournit un point de repère clair à l'étudiant, mais il ne transforme pas le BIC en vérité définitive.
+
+Le modèle favorisé automatiquement doit ensuite être examiné avec les autres informations disponibles : critères complémentaires, LMR, BLRT lorsque celui-ci est utilisé, taille des classes, séparation, convergence, stabilité et interprétabilité.
+
+::: {.callout-important title="Automatique ne signifie pas définitif"}
+Dans LatentClass, la sélection automatique par BIC sert de **point de départ raisonné**. Elle ne dispense jamais d'examiner la solution. Le modèle retenu pour l'interprétation doit être défendable dans son ensemble. L'onglet **Interprétation** permet d'ailleurs de choisir explicitement un autre nombre de classes que celui proposé par le BIC, si l'examen de la solution le justifie.
+:::
+
+## Un exemple de décision
+
+Considérons une analyse dans laquelle quatre solutions admissibles ont été estimées.
+
+```{r}
+#| label: fig-scree-aic-bic
+#| fig-cap: "Évolution de l'AIC et du BIC selon le nombre de classes, pour l'exemple du tableau ci-dessous."
+#| fig-align: center
+#| echo: false
+#| fig-width: 6.5
+#| fig-height: 4.2
+
+classes <- c(2, 3, 4, 5)
+aic <- c(3250, 3075, 3030, 3008)
+bic <- c(3340, 3210, 3215, 3240)
+
+par(mar = c(4, 4, 1, 1))
+plot(classes, aic, type = "o", pch = 19, lwd = 2, col = "#337AB7",
+     ylim = range(c(aic, bic)),
+     xlab = "Nombre de classes", ylab = "Valeur du critère",
+     xaxt = "n", bty = "l")
+axis(1, at = classes)
+lines(classes, bic, type = "o", pch = 19, lwd = 2, col = "#D9534F")
+
+legend("topright", legend = c("AIC", "BIC"), col = c("#337AB7", "#D9534F"),
+       lwd = 2, pch = 19, bty = "n")
+
+bic_min <- which.min(bic)
+text(classes[bic_min] + 0.15, bic[bic_min] - 25, "minimum du BIC",
+     col = "#D9534F", cex = 0.85, adj = 0)
+```
+
+| Classes | AIC | BIC | LMR | BLRT | Plus petite classe |
+|---:|---:|---:|:---:|:---:|---:|
+| 2 | 3250 | 3340 | — | — | 38 % |
+| 3 | 3075 | 3210 | $p<0.001$ | $p<0.001$ | 18 % |
+| 4 | 3030 | 3215 | $p=0.08$ | $p=0.02$ | 7 % |
+| 5 | 3008 | 3240 | $p=0.29$ | $p=0.11$ | 2 % |
+
+Que peut-on conclure?
+
+L'AIC continue à diminuer jusqu'à cinq classes. Selon ce critère seul, la solution la plus complexe serait favorisée.
+
+Le BIC atteint son minimum à trois classes, puis augmente légèrement.
+
+Le LMR soutient clairement le passage de deux à trois classes, mais pas celui de trois à quatre.
+
+Le BLRT soutient encore le passage de trois à quatre classes, ce qui crée une divergence intéressante avec le BIC et le LMR.
+
+La solution à cinq classes est moins convaincante : le BIC se détériore, les tests ne soutiennent pas clairement l'ajout de la cinquième classe et une classe ne représente que 2 % de l'échantillon.
+
+À ce stade, le véritable choix se situe surtout entre trois et quatre classes.
+
+Le diagramme d'évolution des classes devient alors particulièrement utile. S'il montre que le passage à quatre classes subdivise principalement une seule classe de la solution à trois classes, on peut identifier précisément où apparaît la complexité supplémentaire. Il faut ensuite examiner les profils conditionnels des deux groupes issus de cette subdivision. S'ils révèlent une configuration substantiellement distincte, suffisamment stable et utile, une solution à quatre classes pourrait être défendue malgré un BIC légèrement moins favorable. S'ils sont presque identiques, la subdivision risque surtout d'ajouter de la complexité sans apporter beaucoup d'information.
+
+Si, au contraire, le diagramme montre une redistribution importante entre plusieurs classes, la comparaison entre trois et quatre classes doit être interprétée comme une réorganisation plus générale de la solution. Il devient alors encore plus important de comparer soigneusement les profils et l'incertitude de classification.
+
+Cet exemple montre pourquoi la sélection est une **argumentation cumulative**, et non la lecture d'une seule cellule dans un tableau ou d'un seul graphique.
+
+## Une différence de critère doit être interprétée dans son contexte
+
+Il est utile de distinguer un minimum très clair d'un minimum presque ex æquo.
+
+Si les BIC sont
+
+$$
+4200,\quad 4050,\quad 4180,
+$$
+
+pour deux, trois et quatre classes, la solution à trois classes possède un avantage substantiel selon ce critère.
+
+Si les valeurs sont plutôt
+
+$$
+4052,\quad 4048,\quad 4050,
+$$
+
+les différences sont beaucoup plus modestes.
+
+Dans le second cas, il serait particulièrement imprudent de présenter le modèle ayant le plus petit BIC comme une conclusion évidente sans examiner les autres dimensions de la solution.
+
+La précision numérique d'un tableau ne doit pas créer une illusion de certitude décisionnelle.
+
+## Le rôle de la théorie et de la question de recherche
+
+La sélection du nombre de classes ne doit pas être entièrement détachée du contexte scientifique.
+
+Une théorie peut suggérer que certains profils devraient être distingués. Des travaux antérieurs peuvent également fournir des hypothèses sur la structure attendue.
+
+Cela ne signifie pas qu'il faut forcer les données à reproduire une typologie préférée. La théorie doit guider les modèles examinés et l'interprétation des profils, mais les résultats empiriques peuvent ne pas soutenir la structure anticipée.
+
+À l'inverse, une solution statistiquement élégante mais substantiellement incohérente doit susciter des questions.
+
+L'analyse de classes latentes est donc à la fois un exercice de modélisation statistique et un exercice de raisonnement scientifique.
+
+## Une grille de décision
+
+Pour chaque solution candidate, on peut organiser l'évaluation autour de sept dimensions.
+
+### Admissibilité
+
+Le modèle a-t-il convergé? Ses degrés de liberté sont-ils acceptables? L'estimation présente-t-elle des signes majeurs de difficulté?
+
+### Ajustement et parcimonie
+
+Que montrent AIC, BIC et les autres critères disponibles? L'ajout d'une classe améliore-t-il suffisamment l'ajustement pour compenser la complexité?
+
+### Comparaisons adjacentes
+
+Que suggèrent le LMR et, lorsqu'il est calculé, le BLRT sur le passage de $K-1$ à $K$ classes?
+
+### Évolution de la classification
+
+Que devient la partition lorsque l'on passe de $K-1$ à $K$ classes? L'ajout d'une classe correspond-il surtout à la subdivision cohérente d'un groupe, ou provoque-t-il une redistribution importante entre plusieurs classes? Cette transformation est-elle compatible avec les profils conditionnels observés?
+
+### Taille des classes
+
+Les classes possèdent-elles une représentation suffisante pour être estimées et interprétées de façon crédible? Une petite classe possède-t-elle une justification substantielle claire?
+
+### Séparation
+
+Les profils sont-ils réellement distincts? Les probabilités postérieures suggèrent-elles une séparation raisonnable ou un chevauchement important?
+
+### Interprétabilité
+
+La solution apporte-t-elle une compréhension substantielle cohérente des données? Les classes peuvent-elles être décrites sans extrapoler au-delà des indicateurs?
+
+Aucune dimension ne doit être automatiquement transformée en veto ou en règle absolue. Leur convergence fournit cependant un argument beaucoup plus solide qu'un indice isolé.
+
+## Ce qu'on peut conclure — et ce qu'on ne peut pas conclure
+
+Si plusieurs critères, tests et caractéristiques de la solution convergent vers trois classes, on peut raisonnablement conclure qu'une solution à trois classes fournit une représentation défendable de l'hétérogénéité observée **parmi les modèles examinés**.
+
+On ne peut pas conclure que la population possède ontologiquement et définitivement exactement trois groupes naturels.
+
+On peut conclure qu'une solution à quatre classes améliore statistiquement certains aspects de l'ajustement.
+
+On ne peut pas conclure que chacune des quatre classes possède nécessairement une importance substantielle.
+
+On peut conclure qu'un modèle possède le plus petit BIC parmi les solutions admissibles.
+
+On ne peut pas conclure que toutes les autres solutions sont fausses.
+
+Cette prudence n'affaiblit pas l'analyse. Elle décrit correctement ce que la modélisation permet d'établir.
+
+## Dans LatentClass : un parcours de lecture
+
+Dans le sous-ensemble consacré à la **sélection du modèle**, une lecture efficace consiste à ne pas parcourir les résultats comme une collection de statistiques indépendantes.
+
+Commencez par repérer les solutions admissibles et la solution favorisée par le BIC. Examinez ensuite comment évoluent les autres critères lorsque le nombre de classes augmente.
+
+Regardez les comparaisons adjacentes fournies par le LMR et, si vous avez demandé le calcul plus coûteux, par le BLRT. Examinez ensuite **Évolution des classes** : le diagramme permet de voir si l'ajout d'une classe raffine surtout un groupe existant ou réorganise plus largement la classification modale. Dans la version actuelle de l'application, ce graphique constitue un sous-onglet de **Sélection du modèle > Tests statistiques**.
+
+Puis quittez le tableau de sélection. Allez voir les détails des solutions concurrentes : proportions des classes, profils conditionnels, séparation et qualité générale de l'estimation.
+
+La sélection n'est réellement terminée qu'après cette confrontation entre **indices numériques et contenu des classes**.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Choisir automatiquement le modèle ayant le plus petit BIC sans autre vérification | Le BIC est un repère, pas un verdict; une solution favorisée peut être mal séparée, instable ou contenir une classe inexploitable | Traiter le minimum du BIC comme point de départ, puis examiner taille des classes, séparation, stabilité et interprétabilité |
+| Compter combien de critères favorisent chaque solution (« trois critères contre deux ») | Les critères ne sont pas des réplications indépendantes : ils partagent la même vraisemblance et le même nombre de paramètres, avec des pénalités différentes | Chercher à comprendre pourquoi les critères divergent plutôt que de les additionner comme des votes |
+| Suivre les numéros de classe (« C1 ») d'une solution à l'autre dans le diagramme de transitions | Les étiquettes sont arbitraires (label switching); C1 à deux classes n'a aucune raison d'être C1 à trois classes | Comparer les classes selon leurs profils de probabilités conditionnelles, jamais selon leur numéro |
+| Conclure qu'une classe est justifiée uniquement parce que le diagramme montre une subdivision visuellement nette | Le diagramme décrit la conséquence de l'ajout d'une classe, pas la preuve qu'il était nécessaire; toute solution à $K$ classes produira $K$ branches | Confronter systématiquement le diagramme au LMR, au BLRT, aux probabilités postérieures et aux profils conditionnels |
+| Interpréter une amélioration détectée par le BLRT comme automatiquement importante | Avec de grands échantillons, une amélioration statistiquement détectable peut rester substantiellement négligeable | Distinguer amélioration statistiquement détectable et amélioration suffisamment importante pour justifier une nouvelle classe |
+| Croire que LatentClass calcule le saBIC, le CAIC ou l'AIC3 parce qu'ils sont mentionnés dans ce chapitre | Ces critères sont présentés comme repères théoriques généraux de la littérature sur la LCA | Se rappeler que seuls l'AIC et le BIC figurent actuellement parmi les sorties de l'application |
+
+## Ce qu'il faut retenir
+
+Choisir le nombre de classes constitue une décision centrale de la LCA. Ajouter des classes améliore généralement la vraisemblance, mais augmente aussi la complexité.
+
+Les critères d'information comme l'AIC, le BIC, le saBIC, le CAIC et l'AIC3 combinent ajustement et pénalisation de la complexité selon des règles différentes. Une valeur plus faible est généralement préférable, mais les critères peuvent légitimement être en désaccord. Parmi ceux-ci, LatentClass calcule actuellement l'AIC et le BIC; le saBIC, le CAIC et l'AIC3 sont présentés ici comme repères théoriques utiles pour la littérature sur la LCA en général.
+
+Le LMR et le BLRT abordent le problème sous un autre angle en comparant des modèles adjacents. Une petite valeur de $p$ suggère que la solution à $K$ classes apporte une amélioration par rapport à celle à $K-1$ classes. Le BLRT utilise une procédure bootstrap et peut être beaucoup plus coûteux en calcul.
+
+Aucun de ces outils ne doit être utilisé seul. Le diagramme d'évolution des classes ajoute une information différente : il montre comment la classification modale se transforme d'une solution à la suivante et aide à distinguer un raffinement relativement local d'une réorganisation plus générale. Il demeure toutefois exploratoire et ne représente pas directement l'incertitude des probabilités postérieures.
+
+Une sélection défendable tient également compte de la convergence, des maxima locaux, des degrés de liberté, de la taille des classes, de leur séparation, de la stabilité et de l'interprétabilité.
+
+Dans LatentClass, le BIC fournit le principal repère de sélection automatique parmi les solutions admissibles. Cette recommandation est un point de départ pour l'examen du modèle, et non la fin du raisonnement.
+
+Une fois le nombre de classes retenu, la question change complètement. Il ne s'agit plus de demander **combien de classes?**, mais **que représentent-elles?** Le prochain chapitre sera consacré à cette étape : lire les proportions, comparer les probabilités conditionnelles, reconnaître les indicateurs qui distinguent les profils et apprendre à nommer les classes sans leur faire dire davantage que les données.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+Un modèle à quatre classes a l'AIC le plus faible parmi les solutions testées, mais le BIC atteint son minimum à trois classes. Que devrait faire l'analyste?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Ni ignorer l'AIC ni s'arrêter mécaniquement au minimum du BIC. Le désaccord doit être traité comme une information : il faut examiner ce que produit concrètement la quatrième classe — diagramme de transitions, probabilités postérieures, profils conditionnels, taille et stabilité de la nouvelle classe — pour juger si elle est défendable malgré un BIC légèrement moins favorable.
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+Le LMR et le BLRT soutiennent tous deux le passage de trois à quatre classes, mais le diagramme d'évolution des classes montre une redistribution importante entre plusieurs classes plutôt qu'une simple subdivision. Cela suffit-il à rejeter la solution à quatre classes?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Pas automatiquement, mais cela appelle une vérification supplémentaire. Une réorganisation plus large exige un examen attentif des probabilités postérieures : des flux croisés accompagnés d'une bonne séparation peuvent indiquer une réorganisation cohérente, alors que les mêmes flux accompagnés de probabilités postérieures proches les unes des autres suggèrent plutôt une frontière instable entre les classes.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Deux observations sont toutes deux classées modalement dans la classe C1. La première a des probabilités postérieures de 0,96/0,03/0,01; la seconde, de 0,51/0,48/0,01. Le diagramme d'évolution des classes les traite-t-il différemment?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Le diagramme repose sur la classification modale : les deux observations aboutissent à la même classe modale et sont donc représentées dans la même bande, malgré une certitude d'appartenance radicalement différente. C'est une limite importante du diagramme, qui doit toujours être complété par l'examen des probabilités postérieures et de l'entropie.
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Un collègue affirme : « Le BIC le plus bas correspond à la vraie structure de la population. » Que répondre?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+On peut seulement conclure qu'un modèle possède le plus petit BIC parmi les solutions admissibles examinées — pas que toutes les autres solutions sont fausses, ni que la population est ontologiquement divisée en ce nombre exact de groupes naturels. Le BIC fournit un repère de sélection, pas une preuve ontologique.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Un manuel externe rapporte le saBIC et le CAIC pour une analyse LCA. Pourquoi ces valeurs n'apparaissent-elles pas dans les résultats de LatentClass?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+LatentClass calcule actuellement l'AIC et le BIC. Le saBIC, le CAIC et l'AIC3 sont présentés dans ce chapitre comme repères théoriques fréquents dans la littérature sur la LCA, mais ils ne font pas partie des sorties actuelles de l'application.
+:::
+:::

@@ -1,0 +1,634 @@
+# Probabilités postérieures et classification
+
+Une analyse de classes latentes estime des classes, mais elle ne place pas immédiatement chaque observation dans une case définitive. Après avoir estimé les proportions et les profils des classes, le modèle peut calculer, pour chaque observation, **à quel point son profil de réponses est compatible avec chacune des classes**.
+
+Cette information est exprimée par les probabilités postérieures d'appartenance. Elles permettent ensuite, si nécessaire, d'attribuer une classe unique à chaque observation. Mais cette attribution constitue une simplification : elle transforme une information probabiliste en décision catégorielle.
+
+Comprendre cette distinction est indispensable. Deux personnes peuvent être classifiées dans la même classe tout en présentant des degrés de certitude très différents. Une bonne analyse doit donc examiner non seulement **où les observations sont classifiées**, mais aussi **avec quelle incertitude elles le sont**.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir distinguer probabilité de classe et probabilité postérieure, comprendre comment une observation est classifiée modalement, interpréter la probabilité postérieure maximale, expliquer pourquoi les effectifs modaux diffèrent parfois des proportions estimées et utiliser l'entropie comme mesure globale de séparation sans la transformer en critère absolu de qualité.
+:::
+
+## De la population à l'observation individuelle
+
+Les probabilités de classes étudiées précédemment ont la forme
+
+$$
+P(C=c).
+$$
+
+Elles décrivent la fréquence estimée de chaque classe dans la population.
+
+Supposons
+
+$$
+P(C=1)=0.50,\qquad
+P(C=2)=0.30,\qquad
+P(C=3)=0.20.
+$$
+
+Avant de connaître les réponses d'une personne particulière, la classe 1 est donc la plus probable puisqu'elle représente la moitié de la population selon le modèle.
+
+Mais une fois le profil de réponses observé, cette information peut changer considérablement.
+
+Une personne dont les réponses correspondent très fortement au profil de la classe 3 peut avoir une probabilité élevée d'appartenir à cette classe même si celle-ci ne représente que 20 % de la population.
+
+C'est précisément ce que mesure la **probabilité postérieure**.
+
+## La probabilité postérieure
+
+Pour une observation ayant le profil de réponses $\mathbf{y}$, la probabilité postérieure d'appartenir à la classe $c$ est
+
+$$
+P(C=c\mid\mathbf{Y}=\mathbf{y}).
+$$
+
+Elle se lit :
+
+> Quelle est la probabilité que cette observation appartienne à la classe $c$, compte tenu de son profil de réponses?
+
+Cette probabilité combine deux informations :
+
+- la fréquence générale de la classe dans la population;
+- la compatibilité du profil observé avec les probabilités conditionnelles de cette classe.
+
+Une classe fréquente possède donc un certain avantage initial, mais un profil de réponses très caractéristique d'une autre classe peut largement modifier les probabilités d'appartenance.
+
+## Le rôle du théorème de Bayes
+
+Les probabilités postérieures peuvent être comprises à l'aide du théorème de Bayes.
+
+Pour une classe $c$ et un profil $\mathbf{y}$,
+
+$$
+P(C=c\mid\mathbf{Y}=\mathbf{y})
+=
+\frac{
+P(C=c)\,
+P(\mathbf{Y}=\mathbf{y}\mid C=c)
+}{
+P(\mathbf{Y}=\mathbf{y})
+}.
+$$
+
+Le numérateur contient deux éléments déjà connus.
+
+Le terme
+
+$$
+P(C=c)
+$$
+
+est la probabilité de la classe avant de considérer les réponses.
+
+Le terme
+
+$$
+P(\mathbf{Y}=\mathbf{y}\mid C=c)
+$$
+
+mesure à quel point le profil observé est compatible avec cette classe.
+
+Le dénominateur
+
+$$
+P(\mathbf{Y}=\mathbf{y})
+$$
+
+normalise le résultat de manière que les probabilités postérieures des différentes classes totalisent 1.
+
+Pour chaque observation,
+
+$$
+\sum_{c=1}^{K}
+P(C=c\mid\mathbf{Y}=\mathbf{y})
+=
+1.
+$$
+
+La probabilité postérieure est donc une mise à jour de notre information sur l'appartenance à une classe après avoir observé les réponses.
+
+## Un exemple simple
+
+Supposons un modèle à trois classes.
+
+Pour une première personne, LatentClass pourrait calculer :
+
+| Classe | Probabilité postérieure |
+|---:|---:|
+| 1 | 0.91 |
+| 2 | 0.06 |
+| 3 | 0.03 |
+
+Son profil est très compatible avec la classe 1 et beaucoup moins avec les deux autres.
+
+Pour une deuxième personne :
+
+| Classe | Probabilité postérieure |
+|---:|---:|
+| 1 | 0.41 |
+| 2 | 0.37 |
+| 3 | 0.22 |
+
+La classe 1 demeure la plus probable, mais l'incertitude est beaucoup plus importante.
+
+Si l'on attribue simplement « classe 1 » aux deux personnes, cette différence disparaît complètement.
+
+C'est pourquoi la classification ne doit jamais être interprétée sans tenir compte des probabilités qui l'ont produite.
+
+La @fig-onglet-predictions montre à quoi ressemble ce tableau dans l'application, pour un exemple réel à deux classes cette fois. La logique de lecture est identique, peu importe le nombre de classes : chaque ligne représente une observation, chaque colonne une probabilité postérieure, et la classe prédite correspond simplement à la probabilité la plus élevée. Comme il s'agit ici de données simulées, la colonne « Classe_Réelle » indique en plus la classe génératrice — une information qui n'existe jamais avec des données réelles et que nous retrouverons au chapitre 10.
+
+![Probabilités postérieures et classe prédite pour quelques observations, dans l'onglet Prédictions de LatentClass. Comme les données sont simulées, la classe réelle génératrice apparaît aussi, à des fins pédagogiques.](images/chap7-onglet-predictions.png){#fig-onglet-predictions fig-align="center" width="90%"}
+
+## La classification modale
+
+La façon la plus simple d'attribuer une classe unique à une observation consiste à choisir celle qui possède la probabilité postérieure la plus élevée.
+
+On peut écrire
+
+$$
+\hat{C}_i
+=
+\arg\max_c
+P(C=c\mid\mathbf{Y}=\mathbf{y}_i).
+$$
+
+Cette règle produit la **classification modale**.
+
+Dans les deux exemples précédents, les observations seraient toutes deux attribuées à la classe 1.
+
+La règle est simple et souvent utile. Elle permet notamment de produire des tableaux d'effectifs, de représenter les observations selon leur classe la plus probable ou de comparer une classification estimée à des classes génératrices dans une simulation.
+
+Mais elle entraîne une perte d'information.
+
+La personne ayant une probabilité maximale de 0.91 et celle ayant une probabilité maximale de 0.41 reçoivent exactement la même étiquette, alors que leur niveau d'incertitude est radicalement différent.
+
+::: {.callout-important title="Une classe attribuée n'est pas une certitude"}
+La classification modale répond à la question « quelle classe est la plus probable? ». Elle ne répond pas à la question « cette observation appartient-elle avec certitude à cette classe? ».
+:::
+
+## La probabilité postérieure maximale
+
+Une mesure simple de l'incertitude individuelle consiste à examiner
+
+$$
+\max_c P(C=c\mid\mathbf{Y}=\mathbf{y}_i).
+$$
+
+Il s'agit de la probabilité postérieure de la classe modale.
+
+Une valeur proche de 1 indique une attribution très nette.
+
+Une valeur plus faible indique que plusieurs classes demeurent plausibles.
+
+Par exemple :
+
+$$
+(0.96,\ 0.03,\ 0.01)
+$$
+
+correspond à une classification très nette.
+
+Le vecteur
+
+$$
+(0.52,\ 0.44,\ 0.04)
+$$
+
+est beaucoup plus ambigu.
+
+Et
+
+$$
+(0.36,\ 0.34,\ 0.30)
+$$
+
+indique qu'aucune des trois classes ne domine clairement.
+
+Dans les trois cas, une classe modale peut être attribuée. Mais la signification de cette attribution n'est manifestement pas la même.
+
+## Un seuil de 0.70 : un repère, pas une loi
+
+LatentClass résume notamment la proportion d'observations dont la probabilité postérieure maximale est inférieure à 0.70.
+
+Ce seuil constitue un **repère descriptif pratique** pour attirer l'attention sur les observations dont l'attribution n'est pas particulièrement nette.
+
+Il ne doit pas être interprété comme une frontière universelle entre « bonne » et « mauvaise » classification.
+
+Une probabilité maximale de 0.69 n'est pas qualitativement différente d'une probabilité de 0.71. De même, le degré de certitude acceptable dépend de l'usage que l'on souhaite faire de la classification.
+
+Si l'objectif principal est de décrire la structure globale des classes, une certaine incertitude individuelle peut être compatible avec un modèle substantiellement utile.
+
+Si une décision importante doit être prise pour une personne à partir de son attribution de classe, l'incertitude individuelle devient beaucoup plus préoccupante.
+
+::: {.callout-note title="Dans LatentClass"}
+Le seuil de 0.70 utilisé pour résumer les classifications moins nettes est une **heuristique descriptive**. Il facilite la lecture de l'incertitude; il ne constitue pas un seuil statistique universel permettant de déclarer une observation correctement ou incorrectement classifiée.
+:::
+
+## Moyenne et médiane de la probabilité maximale
+
+Une seule observation ne permet pas d'évaluer la qualité générale de la classification. On peut donc résumer les probabilités maximales dans l'ensemble de l'échantillon.
+
+LatentClass fournit notamment leur **moyenne** et leur **médiane**.
+
+Supposons une moyenne de 0.89 et une médiane de 0.93. La classification est globalement assez nette, même si certaines observations peuvent demeurer ambiguës.
+
+Supposons plutôt une moyenne de 0.61 et une médiane de 0.59. Les appartenances sont beaucoup moins tranchées.
+
+La moyenne peut être influencée par un groupe d'observations très incertaines ou très certaines. La médiane indique la valeur centrale et complète donc utilement la moyenne.
+
+Il est préférable de considérer ces résumés avec la proportion d'observations sous un seuil descriptif et, lorsque nécessaire, avec la distribution complète des probabilités maximales.
+
+La @fig-resume-predictions montre à quoi ressemble ce résumé dans l'application, pour un exemple réel — ici une moyenne de 0,807, une médiane de 0,785 et 28,8 % des observations sous le seuil de 0,70. On y voit aussi, en bas, une comparaison avec les classes réelles : puisque ce modèle sélectionné compte deux classes alors que les données ont été simulées avec trois, une exactitude globale simple ne peut pas être calculée directement, mais une matrice de correspondance brute reste disponible. Nous reviendrons en détail sur ce type de comparaison au chapitre 10.
+
+![Résumé statistique des prédictions dans LatentClass : qualité de la classification modale et comparaison avec les classes réelles (données simulées).](images/chap7-resume-predictions.png){#fig-resume-predictions fig-align="center" width="75%"}
+
+## Pourquoi certaines observations sont-elles difficiles à classifier?
+
+L'incertitude n'est pas nécessairement un défaut de calcul.
+
+Elle peut être une propriété réelle du modèle et des données.
+
+Si deux classes ont des probabilités conditionnelles assez semblables, certains profils de réponses seront naturellement compatibles avec les deux.
+
+Même lorsque les profils moyens des classes sont distincts, une personne peut produire par hasard une combinaison de réponses située dans une région de chevauchement.
+
+Reprenons une classe dans laquelle une réponse possède une probabilité de 0.80. Vingt pour cent des membres de cette classe devraient tout de même produire l'autre réponse. En combinant plusieurs indicateurs probabilistes, des profils atypiques mais parfaitement possibles apparaissent nécessairement.
+
+L'incertitude de classification est donc une conséquence naturelle du caractère probabiliste de la LCA.
+
+## Séparation des classes et classification
+
+La qualité de la classification dépend fortement de la séparation entre les classes.
+
+Si deux classes possèdent des profils très différents, une observation compatible avec l'une sera généralement peu compatible avec l'autre. Les probabilités postérieures seront alors souvent concentrées sur une seule classe.
+
+Si les profils se chevauchent fortement, les probabilités seront plus réparties.
+
+On peut donc distinguer deux propriétés :
+
+- **la qualité d'ajustement**, qui concerne la capacité du modèle à reproduire les données;
+- **la qualité de séparation**, qui concerne la capacité des classes à produire des appartenances distinctes.
+
+Un modèle peut ajuster correctement les données tout en comportant des classes relativement difficiles à distinguer individuellement.
+
+Cette distinction sera importante lorsque nous interpréterons l'entropie.
+
+## L'entropie : mesurer l'incertitude globale
+
+L'entropie, telle qu'utilisée pour évaluer la séparation des classes dans les modèles de mélange, est fondée sur la dispersion des probabilités postérieures [@celeux1996].
+
+Pour une observation $i$, une forme d'entropie individuelle peut être écrite
+
+$$
+E_i
+=
+-\sum_{c=1}^{K}
+p_{ic}\log(p_{ic}),
+$$
+
+où
+
+$$
+p_{ic}
+=
+P(C=c\mid\mathbf{Y}=\mathbf{y}_i).
+$$
+
+Si une probabilité est proche de 1 et les autres proches de 0, l'incertitude est faible.
+
+Si les probabilités sont réparties de manière relativement égale entre plusieurs classes, l'incertitude est plus élevée.
+
+Les logiciels utilisent souvent une transformation ou une normalisation de cette information pour produire une mesure de séparation plus intuitive. Selon la convention, une mesure d'entropie rapportée peut être construite de sorte que des valeurs plus élevées correspondent à une meilleure séparation.
+
+Il faut donc toujours vérifier la définition exacte de la statistique fournie par le logiciel avant d'interpréter son orientation.
+
+## L'entropie relative dans LatentClass
+
+LatentClass présente une mesure d'**entropie relative** parmi les statistiques techniques du modèle.
+
+Dans cette représentation, une valeur plus élevée correspond à une classification globalement plus nette, alors qu'une valeur plus faible signale davantage d'incertitude dans les probabilités postérieures.
+
+L'entropie relative fournit un résumé utile, mais elle ne doit pas devenir un critère unique de sélection du modèle.
+
+Un modèle peut produire une excellente séparation en imposant quelques classes très distinctes tout en ajustant moins bien les données. À l'inverse, une solution plus complexe peut mieux représenter certaines nuances tout en produisant davantage de chevauchement.
+
+L'entropie répond donc principalement à une question :
+
+> À quel point les appartenances aux classes sont-elles nettes?
+
+Elle ne répond pas directement à :
+
+> Combien de classes faut-il retenir?
+
+## Pourquoi ne pas choisir le modèle ayant la meilleure entropie?
+
+Supposons qu'un modèle à deux classes possède une entropie relative de 0.90 et qu'un modèle à trois classes possède une valeur de 0.78.
+
+Il serait tentant de retenir deux classes uniquement parce que la séparation y est meilleure.
+
+Mais la troisième classe peut représenter une configuration substantielle importante et améliorer nettement l'ajustement. La diminution de l'entropie peut simplement refléter le fait que la réalité décrite par le modèle est plus nuancée.
+
+À l'inverse, une solution à quatre classes pourrait avoir une bonne entropie tout en produisant une petite classe instable ou une détérioration importante du BIC.
+
+L'entropie doit donc être interprétée **avec** les autres propriétés de la solution.
+
+## Proportions estimées et effectifs modaux
+
+Nous avons introduit cette distinction au chapitre précédent. Nous pouvons maintenant l'expliquer plus précisément.
+
+La proportion estimée d'une classe repose sur le modèle probabiliste. Elle n'exige pas que chaque observation soit définitivement attribuée à une seule classe.
+
+La classification modale, elle, attribue chaque observation à la classe ayant la probabilité postérieure la plus élevée.
+
+Supposons quatre observations ayant les probabilités suivantes pour une classe donnée :
+
+$$
+0.90,\quad0.60,\quad0.40,\quad0.10.
+$$
+
+La somme de ces probabilités est
+
+$$
+2.00.
+$$
+
+Probabilistiquement, ces quatre observations représentent donc l'équivalent de deux appartenances attendues à cette classe.
+
+Mais si cette classe est modale uniquement pour les deux premières observations, l'effectif modal sera également de deux dans cet exemple. Dans d'autres configurations, la somme probabiliste et l'effectif modal peuvent différer.
+
+La raison est simple : la classification modale remplace chaque vecteur de probabilités par une décision tout ou rien.
+
+## Une petite démonstration
+
+Considérons trois observations et deux classes.
+
+| Observation | Classe 1 | Classe 2 | Classe modale |
+|---:|---:|---:|:---|
+| A | 0.51 | 0.49 | 1 |
+| B | 0.51 | 0.49 | 1 |
+| C | 0.02 | 0.98 | 2 |
+
+Les effectifs modaux sont :
+
+$$
+n_1=2,\qquad n_2=1.
+$$
+
+Selon la classification modale, deux tiers des observations appartiennent donc à la classe 1.
+
+Mais la somme des probabilités postérieures pour la classe 1 est
+
+$$
+0.51+0.51+0.02=1.04.
+$$
+
+Pour la classe 2,
+
+$$
+0.49+0.49+0.98=1.96.
+$$
+
+La représentation probabiliste suggère donc une distribution très différente de celle produite par les étiquettes modales.
+
+Cet exemple est volontairement extrême, mais il montre pourquoi les effectifs modaux ne doivent pas être substitués aux proportions estimées du modèle.
+
+## L'incertitude disparaît lorsqu'on exporte une seule classe
+
+Une colonne contenant uniquement
+
+`classe = 1`, `classe = 2` ou `classe = 3`
+
+est pratique, mais elle ne conserve pas l'information complète produite par la LCA.
+
+Deux observations classifiées dans la classe 2 peuvent avoir respectivement
+
+$$
+(0.05,\ 0.92,\ 0.03)
+$$
+
+et
+
+$$
+(0.31,\ 0.36,\ 0.33).
+$$
+
+Une analyse ultérieure qui traite ces deux personnes comme des membres également certains de la classe 2 ignore une différence fondamentale.
+
+Cette perte d'information est particulièrement importante lorsqu'on souhaite relier les classes à d'autres variables.
+
+C'est précisément l'une des raisons pour lesquelles une procédure naïve consistant à **classifier d'abord, puis analyser les classes comme si elles étaient observées sans erreur** peut produire des résultats biaisés.
+
+Nous reviendrons sur ce problème au chapitre consacré aux covariables et à l'approche en trois étapes.
+
+## Une classification n'est pas une validation externe
+
+Une probabilité postérieure élevée indique qu'une observation correspond clairement à une classe **selon le modèle estimé**.
+
+Elle ne prouve pas que la classe correspond à une catégorie réelle indépendante du modèle.
+
+Si une personne possède
+
+$$
+P(C=2\mid\mathbf{Y}=\mathbf{y})=0.97,
+$$
+
+nous pouvons conclure que son profil est très fortement compatible avec la classe 2 relativement aux autres classes de cette solution.
+
+Nous ne pouvons pas conclure, sur cette seule base, que la personne appartient objectivement à un groupe naturel appelé « classe 2 ».
+
+La probabilité postérieure mesure une incertitude **interne au modèle**. Elle ne constitue pas une validation externe de l'existence substantielle des classes.
+
+::: {.callout-warning title="0.97 n'est pas une probabilité que la théorie soit vraie"}
+Une probabilité postérieure d'appartenance élevée indique une attribution nette **conditionnellement au modèle retenu**. Elle ne mesure ni la probabilité que le modèle soit vrai ni la probabilité que la classe existe comme groupe naturel dans la population.
+:::
+
+## Quand une classification individuelle est-elle utile?
+
+La classification modale peut être utile pour décrire l'échantillon, produire certaines visualisations ou faciliter une comparaison avec une structure connue dans une simulation.
+
+Elle peut également être utilisée dans certaines analyses secondaires, à condition de reconnaître et, lorsque possible, de corriger l'erreur de classification.
+
+Plus les décisions prises à partir de l'attribution individuelle sont importantes, plus il devient nécessaire d'examiner l'incertitude.
+
+Une classification exploratoire destinée à comprendre des profils dans un échantillon n'a pas les mêmes conséquences qu'une décision clinique, administrative ou éducative appliquée à une personne.
+
+La LCA ne transforme pas automatiquement une segmentation statistique en instrument de décision individuelle.
+
+## Comparer la classification à une vérité connue en simulation
+
+La simulation fournit une situation particulière : la classe génératrice de chaque observation est connue.
+
+On peut alors comparer la classification modale à cette classe génératrice.
+
+Supposons qu'une observation ait été générée dans la classe 2, mais que ses probabilités postérieures soient
+
+$$
+(0.55,\ 0.42,\ 0.03).
+$$
+
+Elle sera classifiée dans la classe 1.
+
+Cette discordance ne prouve pas nécessairement que le modèle a mal récupéré la structure. Le profil de cette observation peut simplement être plus compatible avec la classe 1 en raison du chevauchement probabiliste entre les classes.
+
+À l'échelle de l'échantillon, on peut étudier la proportion d'observations correctement attribuées après avoir fait correspondre les étiquettes de classes.
+
+Mais cette mesure doit être distinguée de la récupération des profils, des proportions et du nombre de classes. Un modèle peut reconstruire correctement la structure globale tout en commettant des erreurs individuelles.
+
+## Le label switching revient ici
+
+Avant de comparer les classes modales aux classes génératrices, il faut tenir compte du **label switching**.
+
+Si la classe génératrice 1 correspond au profil estimé appelé classe 3, comparer directement les numéros produirait une erreur.
+
+Il faut d'abord déterminer la permutation des étiquettes qui fait correspondre les profils estimés aux profils générateurs.
+
+LatentClass tient compte de cette permutation lorsque les données sont simulées et que le nombre de classes estimé correspond au nombre de classes génératrices.
+
+Cette correction ne « triche » pas en améliorant artificiellement le modèle. Elle reconnaît simplement que les numéros des classes sont arbitraires.
+
+## Une matrice de classification
+
+Après correspondance des étiquettes, on peut résumer les résultats d'une simulation dans un tableau conceptuellement semblable à une matrice de classification.
+
+| Classe génératrice | Classifiée 1 | Classifiée 2 | Classifiée 3 |
+|:---|---:|---:|---:|
+| 1 | 142 | 8 | 5 |
+| 2 | 12 | 116 | 17 |
+| 3 | 4 | 15 | 81 |
+
+La diagonale contient les observations dont la classe modale correspond à la classe génératrice.
+
+Les cellules hors diagonale montrent les confusions entre classes.
+
+Ce tableau permet de voir non seulement combien d'observations sont mal classifiées, mais **quelles classes se confondent particulièrement**.
+
+Si les erreurs se concentrent entre les classes 2 et 3, il peut être utile de revenir aux probabilités conditionnelles pour comprendre pourquoi leurs profils se chevauchent.
+
+## L'incertitude peut être informative
+
+Il est tentant de traiter l'incertitude comme un problème qu'il faudrait toujours éliminer.
+
+Mais une forte incertitude peut elle-même nous apprendre quelque chose.
+
+Si de nombreuses observations se situent entre deux classes, cela peut indiquer que les profils sont proches, que certains indicateurs discriminent peu ces classes ou que la structure réelle est moins nettement catégorielle que ne le suggère une représentation en classes.
+
+L'incertitude peut donc devenir un diagnostic substantiel de la solution.
+
+Plutôt que de demander seulement « comment augmenter l'entropie? », il est parfois plus utile de demander :
+
+> Pourquoi ces deux classes sont-elles difficiles à distinguer?
+
+La réponse peut conduire à une compréhension plus profonde des données.
+
+## Dans LatentClass : lire l'onglet des prédictions
+
+La section consacrée aux prédictions permet d'examiner les probabilités postérieures et la classification modale des observations.
+
+Une lecture utile commence par les probabilités elles-mêmes. Repérez les observations dont une classe domine nettement et celles pour lesquelles plusieurs classes demeurent plausibles.
+
+Examinez ensuite les résumés de l'incertitude : moyenne et médiane de la probabilité postérieure maximale, ainsi que proportion d'observations dont cette probabilité est inférieure au repère de 0.70.
+
+Enfin, interprétez les effectifs modaux comme ce qu'ils sont : le résultat d'une règle d'attribution. Ils ne remplacent pas les proportions de classes estimées par le modèle.
+
+Avec les données simulées, la comparaison aux classes génératrices ajoute une information exceptionnelle qui n'existe pas dans une analyse réelle.
+
+## Une grille de lecture de la classification
+
+Devant les résultats de classification, quatre questions permettent d'organiser l'interprétation.
+
+### Qu'est-ce que je regarde?
+
+Des probabilités postérieures d'appartenance calculées pour chaque observation à partir du modèle estimé, puis éventuellement une classe modale obtenue en choisissant la plus grande de ces probabilités.
+
+### Comment dois-je le lire?
+
+Une probabilité maximale élevée indique une attribution nette relativement aux autres classes. Une probabilité maximale faible ou plusieurs probabilités proches indiquent une attribution incertaine.
+
+### Qu'est-ce que je peux conclure?
+
+Je peux décrire à quel point les observations sont séparées entre les classes selon le modèle, identifier les classifications ambiguës et résumer la qualité générale de séparation.
+
+### Qu'est-ce que je ne peux pas conclure?
+
+Je ne peux pas transformer une classe modale en appartenance certaine, ni interpréter une probabilité postérieure élevée comme une preuve externe que la classe constitue un groupe naturel réel.
+
+Cette grille devient particulièrement importante lorsque les classifications sont utilisées au-delà de la simple description du modèle.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Attribuer une classe modale et oublier l'incertitude qui l'accompagne | Une probabilité maximale de 0,91 et une de 0,41 produisent la même étiquette, mais des niveaux de certitude radicalement différents | Toujours examiner les probabilités postérieures complètes, pas seulement l'étiquette modale |
+| Traiter le seuil de 0,70 comme une frontière universelle entre bonne et mauvaise classification | C'est un repère descriptif pratique; 0,69 n'est pas qualitativement différent de 0,71 | Interpréter le seuil comme une aide à la lecture, pas comme une règle statistique absolue |
+| Choisir le nombre de classes uniquement sur la base de la meilleure entropie | Une entropie plus faible peut simplement refléter une réalité plus nuancée plutôt qu'un mauvais modèle | Interpréter l'entropie avec les autres propriétés de la solution (ajustement, taille, interprétabilité) |
+| Remplacer les proportions estimées des classes par les effectifs de classification modale | Les deux quantités peuvent diverger sensiblement, comme le montre l'exemple des trois observations à 0,51/0,49 | Garder les proportions estimées comme référence principale de la taille des classes |
+| Comparer directement les numéros de classes modales aux numéros de classes génératrices en simulation | Le label switching rend les numéros arbitraires; une comparaison naïve peut suggérer une mauvaise récupération à tort | Faire correspondre les étiquettes selon les profils avant toute comparaison |
+| Interpréter une probabilité postérieure élevée comme une preuve que la classe est un groupe naturel réel | La probabilité mesure une incertitude interne au modèle, pas une validation externe de l'existence substantielle de la classe | Se rappeler qu'une attribution nette est nette **conditionnellement au modèle retenu** |
+
+## Ce qu'il faut retenir
+
+Les probabilités de classes et les probabilités postérieures ne répondent pas à la même question. Les premières décrivent la fréquence des classes dans la population; les secondes décrivent l'appartenance probable d'une observation compte tenu de ses réponses.
+
+La classification modale attribue chaque observation à la classe dont la probabilité postérieure est la plus élevée. Cette règle est utile, mais elle élimine une partie de l'information sur l'incertitude.
+
+La probabilité postérieure maximale, sa moyenne, sa médiane et la proportion d'observations dont elle est relativement faible permettent de décrire la netteté de la classification. Le seuil de 0.70 utilisé dans LatentClass est un repère descriptif, et non une frontière universelle.
+
+L'entropie résume la séparation globale entre les classes. Une valeur favorable indique des appartenances plus nettes, mais elle ne suffit pas à déterminer le nombre de classes ni la qualité générale du modèle.
+
+Les proportions estimées des classes ne doivent pas être remplacées par les effectifs de classification modale. Les premières conservent la logique probabiliste du modèle; les seconds imposent une décision unique à chaque observation.
+
+Enfin, une classification très certaine demeure conditionnelle au modèle. Elle ne prouve pas l'existence objective d'un groupe naturel.
+
+Le prochain chapitre reviendra à une hypothèse centrale introduite dès le début du manuel : **l'indépendance locale**. Nous verrons comment examiner empiriquement si certaines associations entre les indicateurs subsistent après la prise en compte des classes, à l'aide des résidus de profils et des associations résiduelles bivariées.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+La personne A a des probabilités postérieures $(0{,}91,\ 0{,}06,\ 0{,}03)$; la personne B a $(0{,}41,\ 0{,}37,\ 0{,}22)$. Les deux sont classifiées modalement dans la classe 1. Est-ce la même situation?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. La personne A a une attribution très nette; la personne B a une attribution beaucoup plus incertaine. La classification modale masque cette différence si l'on ne regarde pas les probabilités postérieures complètes.
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+Une observation a une probabilité postérieure maximale de 0,69, tout juste sous le seuil de 0,70 utilisé par LatentClass. Est-elle « mal classifiée » alors qu'une observation à 0,71 serait « bien classifiée »?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Le seuil de 0,70 est un repère descriptif pratique, pas une frontière statistique universelle. Une probabilité de 0,69 n'est pas qualitativement différente de 0,71 : ce sont deux valeurs proches sur un continuum d'incertitude.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Un modèle à deux classes a une entropie relative de 0,90; un modèle à trois classes a 0,78. Faut-il retenir automatiquement le modèle à deux classes?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Une entropie plus faible peut simplement refléter le fait qu'une troisième classe substantiellement importante introduit un peu plus de chevauchement. L'entropie doit être interprétée avec les autres propriétés de la solution — ajustement, taille des classes, interprétabilité — jamais comme critère unique.
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Trois observations ont des probabilités postérieures $(0{,}51,\ 0{,}49)$, $(0{,}51,\ 0{,}49)$ et $(0{,}02,\ 0{,}98)$ pour deux classes. Que montrent les effectifs modaux comparés à la somme des probabilités postérieures?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Les effectifs modaux donnent 2 observations à la classe 1 et 1 à la classe 2. Mais la somme des probabilités postérieures donne environ 1,04 pour la classe 1 et 1,96 pour la classe 2 — une répartition très différente. Cet exemple illustre pourquoi les effectifs modaux ne doivent pas remplacer les proportions estimées du modèle.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Dans une simulation, une observation générée dans la classe 2 est classifiée modalement dans la classe 1. Est-ce nécessairement un signe que le modèle a mal récupéré la structure?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Pas nécessairement. Cette discordance peut simplement refléter un chevauchement probabiliste normal entre les classes pour ce profil particulier. Il faut d'abord tenir compte du label switching, puis examiner la proportion globale de classification correcte plutôt qu'un seul cas isolé.
+:::
+:::
+
+::: {.callout-tip title="Question 6"}
+Une personne obtient une probabilité postérieure de 0,97 pour la classe 2. Peut-on conclure qu'elle appartient objectivement à un groupe naturel réel appelé « classe 2 »?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Cette probabilité mesure une attribution nette conditionnellement au modèle estimé. Elle ne constitue pas une validation externe de l'existence substantielle de la classe comme groupe naturel indépendant du modèle.
+:::
+:::

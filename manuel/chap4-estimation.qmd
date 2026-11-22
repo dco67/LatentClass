@@ -1,0 +1,688 @@
+# Estimer un modèle de classes latentes
+
+Nous savons maintenant ce que le modèle cherche à représenter et comment les données doivent être organisées. Il reste à comprendre une étape moins visible, mais essentielle : **comment les paramètres du modèle sont-ils estimés?**
+
+Lorsqu'une LCA est ajustée, le logiciel doit déterminer simultanément les proportions des classes et les probabilités conditionnelles de réponse qui décrivent le mieux les profils observés. Cette tâche est plus complexe qu'une simple classification, puisque l'appartenance réelle aux classes est inconnue.
+
+Ce chapitre présente les principes nécessaires pour comprendre cette estimation : vraisemblance, log-vraisemblance, procédure itérative, convergence, maxima locaux, départs aléatoires, identification, nombre de paramètres et degrés de liberté. Ces notions sont indispensables pour distinguer une solution simplement produite par le logiciel d'une solution statistiquement défendable.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir expliquer ce que signifie estimer une LCA par maximum de vraisemblance, comprendre pourquoi plusieurs départs aléatoires sont nécessaires, distinguer convergence et obtention du maximum global, et reconnaître les problèmes d'identification, de saturation et de surparamétrisation.
+:::
+
+## Estimer ce qui n'est pas directement observé
+
+Si les classes étaient connues, l'estimation serait beaucoup plus simple. Nous pourrions séparer les observations selon leur classe et calculer directement la proportion de chaque groupe ainsi que les fréquences de réponse à chaque indicateur.
+
+Mais dans une véritable LCA, la classe $C$ est latente.
+
+Nous observons seulement les profils de réponses
+
+$$
+\mathbf{y}_i=(y_{i1},y_{i2},\ldots,y_{iJ})
+$$
+
+pour les observations $i=1,\ldots,N$.
+
+Le modèle doit donc reconstruire simultanément :
+
+- la fréquence relative des classes;
+- les profils de probabilités conditionnelles propres à chaque classe;
+- la compatibilité de chaque observation avec chacune des classes.
+
+Il s'agit d'un problème d'estimation avec information incomplète. L'appartenance aux classes n'est pas fournie au modèle; elle doit être inférée à partir des réponses.
+
+## La vraisemblance : quels paramètres rendent les données plausibles?
+
+L'estimation repose sur la **vraisemblance**.
+
+Au chapitre précédent, nous avons vu que le modèle permet de calculer la probabilité d'un profil de réponses :
+
+$$
+P(\mathbf{Y}=\mathbf{y})
+=
+\sum_{c=1}^{K}
+\pi_c
+\prod_{j=1}^{J}
+P(Y_j=y_j\mid C=c).
+$$
+
+Cette probabilité dépend des paramètres du modèle : les proportions de classes $\pi_c$ et les probabilités conditionnelles.
+
+Pour chaque observation, certaines valeurs de ces paramètres rendent son profil plus probable que d'autres. Pour l'échantillon entier, la vraisemblance combine l'information fournie par tous les profils observés.
+
+En supposant les observations indépendantes, la vraisemblance peut s'écrire
+
+$$
+L(\boldsymbol{\theta})
+=
+\prod_{i=1}^{N}
+P(\mathbf{Y}=\mathbf{y}_i\mid\boldsymbol{\theta}),
+$$
+
+où $\boldsymbol{\theta}$ représente l'ensemble des paramètres du modèle.
+
+L'objectif du maximum de vraisemblance est de trouver la valeur
+
+$$
+\hat{\boldsymbol{\theta}}
+$$
+
+qui maximise $L(\boldsymbol{\theta})$.
+
+Autrement dit, on recherche les proportions de classes et les probabilités conditionnelles qui rendent **l'ensemble des données observées aussi plausible que possible selon le modèle**.
+
+## Pourquoi utilise-t-on la log-vraisemblance?
+
+La vraisemblance est un produit d'un grand nombre de probabilités, chacune comprise entre 0 et 1. Dans un échantillon important, ce produit peut devenir extrêmement petit.
+
+Il est donc plus pratique de travailler avec le logarithme de la vraisemblance :
+
+$$
+\ell(\boldsymbol{\theta})
+=
+\log L(\boldsymbol{\theta}).
+$$
+
+Grâce aux propriétés du logarithme, un produit devient une somme :
+
+$$
+\ell(\boldsymbol{\theta})
+=
+\sum_{i=1}^{N}
+\log P(\mathbf{Y}=\mathbf{y}_i\mid\boldsymbol{\theta}).
+$$
+
+Maximiser la log-vraisemblance revient exactement à maximiser la vraisemblance, puisque le logarithme est une fonction monotone croissante.
+
+Dans les sorties d'une LCA, on rencontre donc généralement la **log-vraisemblance** plutôt que la vraisemblance brute.
+
+Une log-vraisemblance plus élevée indique, toutes choses égales par ailleurs, que le modèle reproduit mieux les données. Comme les log-vraisemblances sont souvent négatives, « plus élevée » signifie fréquemment **moins négative**.
+
+Par exemple,
+
+$$
+-1240
+$$
+
+est une log-vraisemblance plus élevée que
+
+$$
+-1310.
+$$
+
+Cela ne signifie toutefois pas que le premier modèle doit automatiquement être préféré. Un modèle comportant davantage de classes et de paramètres peut presque toujours améliorer son ajustement. C'est précisément pourquoi nous utiliserons plus tard des critères qui pénalisent la complexité.
+
+## Pourquoi l'estimation n'est-elle pas directe?
+
+Dans certains modèles simples, les estimateurs peuvent être obtenus directement par une formule. Ce n'est généralement pas le cas en LCA.
+
+Le problème vient notamment du fait que nous ignorons la classe de chaque observation. Les probabilités de classes et les probabilités conditionnelles déterminent les probabilités d'appartenance, mais ces appartenances incertaines influencent à leur tour l'estimation des paramètres.
+
+L'estimation doit donc progresser par approximations successives.
+
+On part d'un ensemble de valeurs initiales. Le modèle évalue ensuite comment les observations se répartissent probabilistiquement entre les classes, met à jour les paramètres, réévalue les appartenances et poursuit ce processus jusqu'à ce que les changements deviennent suffisamment faibles.
+
+Cette logique est proche de celle de l'algorithme **EM** (*Expectation-Maximization*), fréquemment utilisé dans les modèles comportant des variables latentes. Il n'est pas nécessaire d'en maîtriser tous les détails algorithmiques pour interpréter une LCA, mais il faut comprendre son caractère **itératif**.
+
+## Une intuition de l'algorithme EM
+
+L'algorithme EM alterne conceptuellement deux étapes.
+
+À l'étape **E** (*Expectation*), les paramètres actuels sont utilisés pour calculer, pour chaque observation, la probabilité d'appartenir aux différentes classes.
+
+À l'étape **M** (*Maximization*), ces appartenances probabilistes sont utilisées pour mettre à jour les paramètres du modèle de façon à améliorer la vraisemblance.
+
+Puis le cycle recommence :
+
+$$
+\text{paramètres}
+\rightarrow
+\text{probabilités d'appartenance}
+\rightarrow
+\text{nouveaux paramètres}
+\rightarrow
+\cdots
+$$
+
+```{dot}
+//| label: fig-cycle-em
+//| fig-cap: "Le cycle de l'algorithme EM."
+//| fig-align: center
+//| echo: false
+
+digraph {
+  graph [
+    layout = circo,
+    fontname = "Arial",
+    size = "5,5!"
+  ]
+
+  node [
+    shape = box,
+    style = "rounded,filled",
+    fontname = "Arial",
+    fontsize = 14,
+    margin = "0.2,0.14"
+  ]
+
+  edge [
+    arrowsize = 0.9,
+    penwidth = 1.2,
+    fontname = "Arial",
+    fontsize = 12
+  ]
+
+  E [label = "Étape E\ncalculer les probabilités\nd'appartenance", fillcolor="#D9EDF7"]
+  M [label = "Étape M\nmettre à jour\nles paramètres", fillcolor="#D6E9C6"]
+
+  E -> M
+  M -> E
+}
+```
+
+Au fil des itérations, la log-vraisemblance augmente jusqu'à ce que les changements deviennent négligeables selon le critère numérique utilisé.
+
+Cette description permet de comprendre pourquoi une LCA n'attribue pas d'abord définitivement chaque personne à une classe pour calculer ensuite les paramètres. L'incertitude d'appartenance fait partie du processus d'estimation lui-même.
+
+## La convergence
+
+On dit qu'un algorithme a **convergé** lorsque les modifications apportées d'une itération à la suivante deviennent suffisamment petites selon un critère défini.
+
+La convergence indique que la procédure numérique a atteint un point où elle ne parvient plus à améliorer substantiellement la solution.
+
+C'est une information importante. Un modèle qui n'a pas convergé ne devrait pas être interprété comme si ses paramètres constituaient une solution finale fiable.
+
+Mais il faut immédiatement ajouter une nuance fondamentale :
+
+> **Convergence ne signifie pas nécessairement maximum global.**
+
+L'algorithme peut avoir convergé vers une bonne solution, ou vers une solution moins bonne située ailleurs dans l'espace des paramètres.
+
+Cette difficulté conduit au problème des maxima locaux.
+
+## Les maxima locaux
+
+Imaginons un paysage montagneux dans lequel l'altitude représente la log-vraisemblance. L'objectif est d'atteindre le sommet le plus élevé.
+
+Si le paysage ne possède qu'un seul sommet, la tâche est relativement simple. Mais la surface de vraisemblance d'un modèle latent peut comporter plusieurs sommets.
+
+Un algorithme qui commence près d'un sommet secondaire peut monter jusqu'à celui-ci et s'arrêter. À cet endroit, toute petite modification des paramètres diminue la vraisemblance : la procédure a donc correctement convergé. Pourtant, un autre sommet plus élevé existe ailleurs.
+
+Le premier est un **maximum local**. Le sommet le plus élevé de toute la surface est le **maximum global**.
+
+Une solution peut donc être convergée sans être la meilleure solution disponible pour ce modèle.
+
+```{r}
+#| label: fig-maxima-local-global
+#| fig-cap: "Deux départs différents peuvent converger vers un maximum local ou le maximum global."
+#| fig-align: center
+#| echo: false
+#| fig-width: 7
+#| fig-height: 4.5
+
+f <- function(x) 3.2 * exp(-((x - 3)^2) / 1.3) + 5 * exp(-((x - 7.5)^2) / 2.2) + 0.3
+
+x <- seq(0, 10, length.out = 400)
+y <- f(x)
+
+par(mar = c(4, 4, 1, 1))
+plot(x, y, type = "l", lwd = 2.5, col = "#4A4A4A",
+     xlab = "Espace des paramètres", ylab = "Log-vraisemblance",
+     xaxt = "n", yaxt = "n", bty = "l")
+
+x_local  <- 3;   y_local  <- f(x_local)
+x_global <- 7.5; y_global <- f(x_global)
+
+points(x_local,  y_local,  pch = 19, col = "#337AB7", cex = 1.4)
+points(x_global, y_global, pch = 19, col = "#5CB85C", cex = 1.4)
+
+text(x_local,  y_local  + 0.35, "Maximum local",  col = "#337AB7", font = 2)
+text(x_global, y_global + 0.35, "Maximum global", col = "#5CB85C", font = 2)
+
+x0 <- 1.5; y0 <- f(x0)
+arrows(x0, y0, x_local - 0.3, f(x_local - 0.3),
+       length = 0.08, col = "#337AB7", lwd = 1.5, lty = 2)
+points(x0, y0, pch = 1, cex = 1.2, col = "#337AB7")
+text(x0, y0 - 0.35, "Départ 1", col = "#337AB7", cex = 0.9)
+
+x1 <- 9.2; y1 <- f(x1)
+arrows(x1, y1, x_global + 0.3, f(x_global + 0.3),
+       length = 0.08, col = "#5CB85C", lwd = 1.5, lty = 2)
+points(x1, y1, pch = 1, cex = 1.2, col = "#5CB85C")
+text(x1, y1 - 0.35, "Départ 2", col = "#5CB85C", cex = 0.9)
+```
+
+::: {.callout-warning title="Une erreur d'interprétation fréquente"}
+Le message « convergence atteinte » ne suffit pas pour conclure que l'estimation est réussie. Il faut également vérifier si la meilleure log-vraisemblance peut être reproduite à partir de valeurs initiales différentes.
+:::
+
+## Pourquoi les valeurs initiales comptent-elles?
+
+Une procédure itérative doit commencer quelque part dans l'espace des paramètres. Elle a donc besoin de **valeurs initiales**.
+
+Si toutes les analyses commençaient exactement au même endroit, elles risqueraient de converger systématiquement vers le même maximum local.
+
+La stratégie habituelle consiste à répéter l'estimation à partir de plusieurs ensembles de valeurs initiales générées aléatoirement. On parle alors de **départs aléatoires** ou *random starts*.
+
+Chaque départ explore potentiellement une région différente de la surface de vraisemblance. Parmi les solutions convergées, on conserve celle qui possède la meilleure log-vraisemblance.
+
+Plus important encore, si la meilleure log-vraisemblance est retrouvée à plusieurs reprises à partir de départs différents, on possède davantage d'arguments pour croire qu'elle correspond au maximum global.
+
+## Les départs aléatoires ne sont pas un luxe
+
+Il peut être tentant d'utiliser un seul départ pour accélérer l'analyse. Cette économie est risquée.
+
+Supposons qu'un modèle à quatre classes converge avec une log-vraisemblance de
+
+$$
+-1187.4.
+$$
+
+Avec un autre départ, le même modèle converge à
+
+$$
+-1179.8.
+$$
+
+Le deuxième ajustement est meilleur. Les deux solutions ont pourtant le même nombre de classes, les mêmes indicateurs et le même nombre de paramètres. La différence vient uniquement du point de départ de l'algorithme.
+
+Si l'analyse avait utilisé un seul départ, la première solution aurait pu être interprétée à tort comme le modèle à quatre classes.
+
+Avec davantage de classes et des modèles plus complexes, le risque de maxima locaux peut devenir plus important. Les départs aléatoires constituent donc une composante normale de l'estimation, et non une précaution exceptionnelle réservée aux analyses problématiques.
+
+## Combien de départs faut-il?
+
+Il n'existe pas un nombre universel garantissant l'obtention du maximum global.
+
+Un petit modèle bien séparé peut retrouver très facilement la même solution. Un modèle plus complexe, comportant davantage de classes ou des profils difficiles à distinguer, peut nécessiter beaucoup plus de départs.
+
+La logique pratique consiste à rechercher la **reproductibilité de la meilleure solution**. Si l'augmentation du nombre de départs conduit régulièrement à une meilleure log-vraisemblance, la recherche était probablement insuffisante. Si la même meilleure valeur est retrouvée plusieurs fois, la solution paraît plus rassurante.
+
+Dans LatentClass, le nombre de départs aléatoires fait partie des paramètres d'analyse. Il faut donc le comprendre comme un contrôle de la qualité de la recherche numérique, et non comme un paramètre substantiel du modèle.
+
+## Le nombre maximal d'itérations
+
+Une autre option de l'estimation est le nombre maximal d'itérations.
+
+Cette valeur ne signifie pas que l'algorithme effectuera nécessairement toutes ces itérations. Si le critère de convergence est atteint plus tôt, la procédure s'arrête.
+
+La limite sert plutôt de protection contre une procédure qui continuerait indéfiniment.
+
+Si le nombre maximal d'itérations est atteint avant la convergence, augmenter cette limite peut être approprié. Mais augmenter aveuglément le nombre d'itérations ne règle pas tous les problèmes. Une estimation difficile peut également signaler une solution instable, une surparamétrisation, des classes mal séparées ou d'autres difficultés structurelles.
+
+Il faut donc distinguer deux réglages :
+
+- **davantage de départs aléatoires** permettent d'explorer davantage de points de départ;
+- **davantage d'itérations** permettent à chaque départ de poursuivre plus longtemps sa recherche.
+
+Ils ne résolvent pas le même problème.
+
+## L'identification : les données contiennent-elles assez d'information?
+
+Même un algorithme parfait ne peut pas estimer correctement un modèle si celui-ci demande aux données plus d'information qu'elles ne peuvent en fournir.
+
+C'est le problème de l'**identification**.
+
+Un modèle est identifié lorsque ses paramètres peuvent, en principe, être déterminés à partir de la distribution observée des données. Si plusieurs ensembles de paramètres différents produisent exactement la même distribution observable, les paramètres ne peuvent pas être distingués de manière unique.
+
+En LCA, l'identification dépend notamment :
+
+- du nombre d'indicateurs;
+- du nombre de catégories de chaque indicateur;
+- du nombre de classes;
+- des contraintes imposées au modèle.
+
+Ajouter une classe augmente le nombre de paramètres à estimer. À un certain point, le modèle peut devenir trop complexe relativement au nombre d'informations indépendantes fournies par les profils de réponse.
+
+## Compter les paramètres
+
+Considérons un modèle simple avec $K$ classes et $J$ indicateurs binaires.
+
+Les probabilités de classes comportent $K$ valeurs, mais leur somme doit être égale à 1. Il n'y a donc que
+
+$$
+K-1
+$$
+
+paramètres libres pour les proportions de classes.
+
+Pour chaque indicateur binaire et chaque classe, une seule probabilité libre suffit, puisque
+
+$$
+P(Y_j=0\mid C=c)
+=
+1-P(Y_j=1\mid C=c).
+$$
+
+Les probabilités conditionnelles contribuent donc
+
+$$
+KJ
+$$
+
+paramètres libres.
+
+Le nombre total de paramètres libres est alors
+
+$$
+p=(K-1)+KJ.
+$$
+
+Par exemple, avec quatre indicateurs binaires et trois classes,
+
+$$
+p=(3-1)+(3\times4)=14.
+$$
+
+Ce calcul montre pourquoi la complexité augmente rapidement lorsque l'on ajoute des classes.
+
+## Avec plusieurs catégories
+
+Si l'indicateur $j$ possède $R_j$ catégories, seulement
+
+$$
+R_j-1
+$$
+
+probabilités sont libres dans une classe, puisque les probabilités des catégories doivent totaliser 1.
+
+Le nombre de paramètres associés aux réponses devient donc
+
+$$
+K\sum_{j=1}^{J}(R_j-1).
+$$
+
+En ajoutant les proportions de classes, le nombre total de paramètres libres d'une LCA simple est
+
+$$
+p
+=
+(K-1)
++
+K\sum_{j=1}^{J}(R_j-1).
+$$
+
+Cette formule permet de voir immédiatement pourquoi un modèle comportant de nombreux indicateurs polytomiques et plusieurs classes peut devenir très paramétré.
+
+## Les degrés de liberté
+
+Les degrés de liberté comparent la quantité d'information disponible dans la distribution observée au nombre de paramètres estimés.
+
+Si les indicateurs possèdent respectivement $R_1,\ldots,R_J$ catégories, le nombre de profils de réponse possibles est
+
+$$
+M=\prod_{j=1}^{J}R_j.
+$$
+
+Les probabilités de ces $M$ profils doivent totaliser 1. La distribution observée fournit donc
+
+$$
+M-1
+$$
+
+quantités indépendantes.
+
+Pour un modèle comportant $p$ paramètres libres, les degrés de liberté peuvent être exprimés comme
+
+$$
+df=(M-1)-p.
+$$
+
+Cette quantité permet de distinguer trois situations importantes.
+
+## Des degrés de liberté positifs
+
+Lorsque
+
+$$
+df>0,
+$$
+
+le modèle impose certaines contraintes à la distribution observée. Il ne peut pas reproduire arbitrairement toutes les fréquences de profils.
+
+Il reste donc de l'information permettant d'évaluer l'écart entre les fréquences observées et celles prévues par le modèle.
+
+Cela ne garantit pas à lui seul que le modèle est bien identifié ou adéquat, mais des degrés de liberté positifs constituent une condition structurelle importante pour les comparaisons d'ajustement usuelles.
+
+## Une solution saturée
+
+Lorsque
+
+$$
+df=0,
+$$
+
+le modèle est **saturé** du point de vue du comptage des degrés de liberté.
+
+Il possède suffisamment de paramètres pour reproduire exactement la distribution des profils observés, sous les conditions du modèle.
+
+Une solution saturée peut sembler idéale puisqu'elle ajuste parfaitement les données. Mais elle ne laisse plus de degrés de liberté pour évaluer l'ajustement de la manière habituelle et ne constitue pas nécessairement une représentation parcimonieuse ou utile.
+
+L'objectif de la modélisation n'est pas de reproduire chaque détail de l'échantillon au prix d'une complexité maximale. Il est de trouver une représentation suffisamment simple qui capture la structure importante des données.
+
+## Des degrés de liberté négatifs
+
+Lorsque
+
+$$
+df<0,
+$$
+
+le modèle demande plus de paramètres libres que la distribution observée ne fournit d'informations indépendantes selon ce comptage.
+
+Il est alors **surparamétré**.
+
+Une telle solution ne doit pas être traitée comme un modèle ordinaire simplement parce que le logiciel a retourné des nombres. Des paramètres peuvent être mal déterminés, la solution peut être instable et certains critères de comparaison peuvent perdre leur interprétation habituelle.
+
+Dans LatentClass, les solutions ayant des degrés de liberté négatifs sont explicitement distinguées et ne sont pas retenues dans la sélection automatique fondée sur le BIC.
+
+::: {.callout-note title="Dans LatentClass"}
+L'application distingue une solution **saturée**, pour laquelle $df=0$, d'une solution **surparamétrée**, pour laquelle $df<0$. Cette distinction est importante : une solution saturée et une solution structurellement trop complexe ne doivent pas être interprétées comme si elles représentaient la même situation.
+:::
+
+## Un exemple de degrés de liberté
+
+Reprenons quatre indicateurs binaires.
+
+Le nombre de profils possibles est
+
+$$
+M=2^4=16.
+$$
+
+La distribution observée fournit donc
+
+$$
+M-1=15
+$$
+
+quantités indépendantes.
+
+Pour un modèle à trois classes, nous avons calculé
+
+$$
+p=(3-1)+(3\times4)=14.
+$$
+
+Les degrés de liberté sont alors
+
+$$
+df=15-14=1.
+$$
+
+Le modèle possède encore un degré de liberté.
+
+Ajoutons maintenant une quatrième classe :
+
+$$
+p=(4-1)+(4\times4)=19.
+$$
+
+On obtient
+
+$$
+df=15-19=-4.
+$$
+
+Le modèle à quatre classes est alors surparamétré selon ce comptage.
+
+Cet exemple montre pourquoi le nombre de classes ne peut pas augmenter indéfiniment, même si chaque classe supplémentaire améliore numériquement la log-vraisemblance.
+
+## Identification théorique et difficultés empiriques
+
+Le comptage des degrés de liberté est utile, mais il ne résume pas toute la question de l'identification.
+
+Un modèle peut disposer de degrés de liberté positifs tout en étant difficile à estimer dans un échantillon particulier. Des classes très petites, des catégories rares ou des probabilités proches de 0 ou de 1 peuvent rendre certains paramètres instables.
+
+Il faut donc distinguer une question structurelle — **le modèle peut-il en principe être identifié?** — d'une question empirique — **les données dont nous disposons permettent-elles une estimation suffisamment stable?**
+
+Cette distinction explique pourquoi les diagnostics numériques, la reproductibilité des solutions et la plausibilité des paramètres demeurent importants même lorsqu'un simple calcul de degrés de liberté semble rassurant.
+
+## Des probabilités à la frontière
+
+Les probabilités conditionnelles sont contraintes entre 0 et 1.
+
+Dans certaines solutions, une probabilité estimée peut être extrêmement proche de 0 ou de 1. Une telle valeur peut avoir une interprétation substantielle : une catégorie peut effectivement être presque absente ou presque certaine dans une classe.
+
+Mais des valeurs extrêmes peuvent également accompagner des classes très petites ou des solutions instables. Elles méritent donc d'être examinées dans le contexte de l'ensemble du modèle.
+
+Il serait incorrect d'appliquer une règle disant qu'une probabilité proche de 0 ou de 1 est nécessairement problématique. Ce sont plutôt la stabilité, la taille des classes, la reproductibilité de la solution et la cohérence du profil qui permettent de juger si elle est crédible.
+
+## Une meilleure log-vraisemblance n'est pas toujours un meilleur modèle
+
+À mesure que l'on ajoute des classes, le modèle devient plus flexible. Sa log-vraisemblance tend donc à augmenter.
+
+Cette amélioration est en partie mécanique.
+
+Supposons qu'un modèle à deux classes ait une log-vraisemblance de $-1400$, un modèle à trois classes de $-1320$ et un modèle à quatre classes de $-1290$. Le modèle à quatre classes reproduit mieux les données selon la vraisemblance brute.
+
+Mais il utilise également davantage de paramètres.
+
+La question pertinente n'est donc pas seulement :
+
+> Quel modèle ajuste le mieux les données?
+
+Elle est plutôt :
+
+> L'amélioration de l'ajustement justifie-t-elle la complexité supplémentaire?
+
+C'est cette question qui nous conduira aux critères AIC, BIC et aux autres outils de sélection du nombre de classes dans le prochain chapitre.
+
+## Un modèle convergé peut tout de même être peu utile
+
+Il faut maintenant réunir plusieurs idées du chapitre.
+
+Un logiciel peut produire une solution qui :
+
+- a convergé;
+- possède une log-vraisemblance élevée;
+- utilise des paramètres numériquement valides.
+
+Et pourtant cette solution peut demeurer peu convaincante.
+
+Elle peut correspondre à un maximum local. Elle peut contenir une classe minuscule et instable. Elle peut être surparamétrée. Elle peut produire des classes pratiquement indiscernables ou être difficile à reproduire avec d'autres départs.
+
+L'estimation numérique est donc une **condition nécessaire**, mais elle ne constitue pas à elle seule une validation du modèle.
+
+## Lire les paramètres d'estimation dans LatentClass
+
+Dans LatentClass, les paramètres d'analyse comprennent notamment le nombre maximal de classes à examiner, le nombre de départs aléatoires et le nombre maximal d'itérations.
+
+Ces trois réglages ont des rôles distincts.
+
+Le **nombre maximal de classes** détermine l'étendue des solutions que l'on souhaite comparer. Il ne constitue pas une affirmation selon laquelle la solution la plus complexe sera retenue.
+
+Le **nombre de départs aléatoires** contrôle l'effort consacré à la recherche de la meilleure solution pour un nombre de classes donné.
+
+Le **nombre maximal d'itérations** contrôle la durée maximale accordée à chaque recherche avant qu'elle soit interrompue.
+
+![Le panneau « Paramètres d'analyse » de l'onglet Analyse dans LatentClass.](images/chap4-parametres-analyse.png){#fig-parametres-analyse fig-align="center" width="45%"}
+
+Après estimation, LatentClass fournit également des informations techniques comme la log-vraisemblance, les critères AIC et BIC, les statistiques $G^2$ et $X^2$, l'entropie relative et l'état de convergence. Ces quantités ne répondent pas toutes à la même question et seront interprétées progressivement dans les chapitres suivants.
+
+![Informations techniques détaillées d'un modèle, telles qu'affichées dans l'onglet Analyse > Détails des modèles > Statistiques techniques de LatentClass.](images/chap4-statistiques-techniques.png){#fig-statistiques-techniques fig-align="center" width="45%"}
+
+::: {.callout-important title="Avant d'interpréter les classes"}
+Une solution de LCA devrait d'abord être examinée comme une **solution d'estimation**. A-t-elle convergé? La meilleure solution semble-t-elle reproductible avec plusieurs départs? Le modèle possède-t-il une complexité admissible? Ce n'est qu'ensuite qu'il devient raisonnable de donner un sens substantiel aux profils.
+:::
+
+## Une séquence de vérification utile
+
+Lorsqu'un modèle vient d'être estimé, une bonne habitude consiste à raisonner dans l'ordre suivant.
+
+D'abord, vérifier la **convergence**. Une solution non convergée ne doit pas être interprétée comme une estimation finale.
+
+Ensuite, examiner la recherche des **maxima locaux**. La meilleure log-vraisemblance est-elle retrouvée de manière suffisamment convaincante lorsque plusieurs départs sont utilisés?
+
+Puis, examiner la **complexité structurelle** du modèle. Les degrés de liberté sont-ils positifs, nuls ou négatifs? La solution est-elle admissible, saturée ou surparamétrée?
+
+Enfin seulement, comparer l'ajustement de cette solution à celui des modèles comportant d'autres nombres de classes.
+
+Cette séquence évite une erreur fréquente : choisir immédiatement un modèle à partir d'un indice de sélection sans avoir d'abord vérifié que la solution correspond à une estimation numériquement et structurellement défendable.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Interpréter « convergence atteinte » comme une garantie de solution optimale | La convergence signifie seulement qu'un point stable a été atteint à partir d'un point de départ donné — potentiellement un maximum local | Vérifier que la meilleure log-vraisemblance est reproduite avec plusieurs départs aléatoires |
+| Utiliser un seul départ aléatoire pour accélérer l'analyse | Le risque de s'arrêter sur un maximum local augmente, surtout avec des modèles complexes | Utiliser systématiquement plusieurs départs et comparer les meilleures solutions obtenues |
+| Confondre « augmenter les itérations » et « augmenter les départs aléatoires » | Ces deux réglages répondent à des problèmes différents : l'un approfondit une recherche, l'autre explore davantage de points de départ | Augmenter les itérations si la convergence n'est pas atteinte; augmenter les départs si la meilleure solution n'est pas reproduite |
+| Considérer qu'une solution saturée ($df=0$) est automatiquement la meilleure parce qu'elle ajuste parfaitement les données | Une solution saturée ne laisse plus de degrés de liberté pour évaluer l'ajustement et n'est pas nécessairement parcimonieuse ou utile | Rechercher une représentation suffisamment simple qui capture la structure importante des données, pas un ajustement parfait |
+| Choisir un modèle uniquement sur la base de la meilleure log-vraisemblance | Un modèle plus complexe peut presque toujours mieux s'ajuster, sans que le gain soit substantiel | Mettre l'ajustement en balance avec la complexité, à l'aide des critères présentés au chapitre suivant |
+
+## Ce qu'il faut retenir
+
+L'estimation d'une LCA consiste à rechercher les proportions de classes et les probabilités conditionnelles qui maximisent la vraisemblance des profils observés. En pratique, on travaille surtout avec la log-vraisemblance.
+
+Parce que les appartenances aux classes ne sont pas observées, l'estimation est itérative. La convergence signifie que l'algorithme a atteint une solution stable selon son critère numérique, mais elle ne garantit pas que cette solution soit le maximum global.
+
+Les maxima locaux expliquent pourquoi plusieurs départs aléatoires sont nécessaires. Retrouver la même meilleure log-vraisemblance à partir de différents points de départ renforce la confiance dans la solution.
+
+L'identification constitue une autre question fondamentale. À mesure que le nombre de classes augmente, le nombre de paramètres augmente lui aussi. Les degrés de liberté permettent notamment de distinguer les solutions admissibles, saturées et surparamétrées, même s'ils ne résument pas à eux seuls toutes les difficultés d'identification.
+
+Enfin, une meilleure log-vraisemblance n'implique pas automatiquement un meilleur modèle. L'amélioration de l'ajustement doit être mise en balance avec l'augmentation de la complexité.
+
+C'est précisément le problème du prochain chapitre : **combien de classes faut-il retenir?** Nous verrons comment combiner les critères d'information, les tests de comparaison, la taille et la séparation des classes, la stabilité de l'estimation et l'interprétabilité pour construire une décision défendable.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+Un modèle affiche « convergence atteinte » après estimation. Peut-on conclure que la solution obtenue est la meilleure possible pour ce nombre de classes?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. La convergence signifie seulement que l'algorithme a atteint un point où il ne peut plus améliorer la solution à partir de son point de départ — potentiellement un maximum local. Il faut vérifier la reproductibilité de la meilleure log-vraisemblance avec plusieurs départs aléatoires avant de conclure que la solution est fiable.
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+Avec un départ, un modèle à quatre classes converge à $-1187{,}4$. Avec un autre départ, il converge à $-1179{,}8$. Lequel devrait être retenu, et pourquoi?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Celui de $-1179{,}8$, puisqu'une log-vraisemblance moins négative (plus élevée) indique un meilleur ajustement. Les deux solutions ont le même nombre de classes et de paramètres; la différence provient uniquement du point de départ de l'algorithme — ce qui illustre précisément pourquoi plusieurs départs sont nécessaires.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Un modèle à quatre indicateurs binaires et cinq classes affiche un $df$ négatif. Que signifie cette situation, et que devrait faire l'analyste?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Le modèle est surparamétré : il demande plus de paramètres libres que la distribution observée des profils ne fournit d'information indépendante. Une telle solution ne devrait pas être retenue automatiquement même si un critère numérique semble favorable — et dans LatentClass, elle est d'ailleurs exclue de la sélection automatique par BIC.
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Quelle est la différence entre augmenter le nombre de départs aléatoires et augmenter le nombre maximal d'itérations?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Davantage de départs aléatoires permettent d'explorer davantage de régions différentes de la surface de vraisemblance, pour éviter les maxima locaux. Davantage d'itérations permettent à chaque départ individuel de poursuivre plus longtemps sa recherche avant d'être interrompu. Ce sont deux réglages distincts qui répondent à des problèmes différents.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Une solution est saturée ($df=0$) et ajuste parfaitement les profils observés. Est-ce nécessairement la meilleure solution à retenir?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Une solution saturée ne laisse plus de degrés de liberté pour évaluer l'ajustement de la manière habituelle et ne constitue pas nécessairement une représentation parcimonieuse ou utile. L'objectif n'est pas de reproduire chaque détail de l'échantillon, mais de trouver une représentation suffisamment simple qui capture la structure importante des données.
+:::
+:::

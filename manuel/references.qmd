@@ -1,0 +1,10 @@
+---
+title: "Références"
+nocite: |
+  @*
+---
+
+Les références ci-dessous regroupent les principaux ouvrages et articles utilisés pour les notions de classes latentes présentées dans ce manuel.
+
+::: {#refs}
+:::

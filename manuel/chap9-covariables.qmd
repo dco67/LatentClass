@@ -1,0 +1,585 @@
+# Relier des covariables aux classes
+
+Une fois les classes estimées et interprétées, une question apparaît naturellement : **quelles caractéristiques externes sont associées à ces profils?**
+
+On peut vouloir savoir si l'âge, le niveau de scolarité, une caractéristique familiale, une mesure antérieure ou toute autre variable externe diffère selon les classes. Cette étape permet de relier la structure latente à d'autres dimensions du problème de recherche.
+
+Mais une difficulté importante apparaît immédiatement. Les classes ne sont pas observées directement. Elles sont estimées, et la classification des personnes demeure incertaine. Traiter les classes modales comme une variable parfaitement observée ferait disparaître cette incertitude.
+
+L'approche en trois étapes utilisée dans LatentClass vise précisément à éviter cette simplification.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir distinguer indicateurs et covariables, expliquer pourquoi une analyse naïve fondée uniquement sur les classes modales peut être problématique, décrire la logique d'une approche en trois étapes, interpréter les coefficients associés aux covariables et distinguer clairement association statistique et relation causale.
+:::
+
+## Une covariable ne définit pas la classe
+
+Revenons d'abord à une distinction introduite au chapitre 3.
+
+Les **indicateurs** servent à construire le modèle latent. Leurs probabilités conditionnelles définissent les profils des classes.
+
+Une **covariable**, dans l'approche étudiée ici, est une variable externe que l'on relie aux classes après avoir estimé celles-ci.
+
+Supposons que les classes aient été construites à partir de quatre indicateurs d'habitudes d'étude. L'âge pourrait ensuite être utilisé comme covariable afin de déterminer si l'appartenance aux différents profils varie selon l'âge.
+
+L'âge n'a alors pas servi à créer les profils d'étude.
+
+Cette distinction est essentielle pour l'interprétation. Si une variable participe à la définition des classes, on ne peut pas ensuite la présenter comme une caractéristique externe indépendante de leur construction.
+
+::: {.callout-important title="Dans LatentClass"}
+Les variables choisies comme **covariables** ne sont pas utilisées comme indicateurs pour former les classes dans l'analyse en trois étapes. La structure latente est d'abord estimée à partir des indicateurs; les covariables sont ensuite reliées aux classes.
+:::
+
+## La stratégie naïve : classifier puis analyser
+
+Une approche apparemment simple consisterait à procéder ainsi :
+
+1. ajuster la LCA;
+2. attribuer chaque personne à sa classe modale;
+3. enregistrer cette classe comme une nouvelle variable;
+4. utiliser cette variable comme si elle avait été directement observée.
+
+On pourrait ensuite ajuster une régression multinomiale ou comparer les covariables entre les groupes.
+
+Cette stratégie est séduisante parce qu'elle transforme un problème latent en une analyse classique de groupes observés.
+
+Mais elle oublie une information essentielle : **les classes modales contiennent des erreurs de classification**.
+
+## Une petite différence qui peut devenir importante
+
+Considérons deux observations classifiées dans la classe 2.
+
+La première possède les probabilités postérieures
+
+$$
+(0.03,\ 0.94,\ 0.03).
+$$
+
+La deuxième possède
+
+$$
+(0.31,\ 0.36,\ 0.33).
+$$
+
+La première est attribuée très nettement à la classe 2.
+
+La deuxième l'est uniquement parce que 0.36 est légèrement supérieur à 0.33 et 0.31.
+
+Si l'on conserve seulement la classe modale, les deux observations deviennent identiques :
+
+$$
+\hat C=2.
+$$
+
+L'incertitude de la deuxième disparaît.
+
+Une analyse secondaire qui suppose que les classes sont connues sans erreur peut alors sous-estimer l'incertitude et modifier l'estimation de l'association entre les covariables et les classes.
+
+## Pourquoi ne pas simplement inclure les covariables dès le départ?
+
+Une autre stratégie consiste à estimer simultanément la structure des classes et leurs relations avec les covariables.
+
+Cette approche peut être parfaitement légitime dans certains modèles. Mais elle répond à une question légèrement différente.
+
+Lorsqu'une covariable entre directement dans le modèle latent, elle peut influencer l'estimation de la structure des classes. Les profils obtenus avec la covariable ne sont donc pas nécessairement exactement les mêmes que ceux obtenus sans elle.
+
+Dans certaines recherches, cet effet est souhaité.
+
+Dans d'autres, on souhaite d'abord établir une solution de classes à partir des indicateurs, puis examiner comment des variables externes sont associées à cette structure **sans redéfinir les classes**.
+
+L'approche en trois étapes répond à ce deuxième objectif. Elle a été proposée initialement par @bolck2004 comme alternative à l'estimation simultanée d'un seul bloc (« one-step »).
+
+## La logique des trois étapes
+
+L'idée générale peut être représentée ainsi :
+
+$$
+\text{indicateurs}
+\longrightarrow
+\text{classes latentes}
+\longrightarrow
+\text{incertitude de classification}
+\longrightarrow
+\text{association avec les covariables}.
+$$
+
+```{dot}
+//| label: fig-pipeline-trois-etapes
+//| fig-cap: "La logique des trois étapes : de l'estimation des classes à l'analyse des covariables."
+//| fig-align: center
+//| echo: false
+
+digraph {
+  graph [
+    layout = dot,
+    rankdir = LR,
+    nodesep = 0.5,
+    ranksep = 0.7,
+    fontname = "Arial",
+    splines = false
+  ]
+
+  node [
+    shape = box,
+    style = "rounded,filled",
+    fontname = "Arial",
+    fontsize = 14,
+    margin = "0.2,0.14"
+  ]
+
+  edge [
+    arrowsize = 0.9,
+    penwidth = 1.2
+  ]
+
+  A [label = "Indicateurs", fillcolor="#D9EDF7"]
+  B [label = "Classes latentes", fillcolor="#D6E9C6"]
+  C [label = "Incertitude de\nclassification", fillcolor="#FCF4D9"]
+  D [label = "Association avec\nles covariables", fillcolor="#F2DEDE"]
+
+  A -> B -> C -> D
+}
+```
+
+Les trois étapes ont des fonctions distinctes.
+
+### Estimer la structure latente
+
+On ajuste d'abord la LCA à partir des indicateurs.
+
+Cette étape produit les proportions des classes, les probabilités conditionnelles et les probabilités postérieures.
+
+La covariable n'est pas utilisée pour redessiner les profils.
+
+### Caractériser l'erreur de classification
+
+On examine ensuite la relation entre les classes latentes estimées et la classification obtenue à partir des probabilités postérieures.
+
+L'objectif est de quantifier le fait qu'une personne attribuée à une classe pourrait en réalité être compatible avec une autre.
+
+Cette information constitue le lien entre le modèle latent et l'analyse des covariables.
+
+### Relier les covariables aux classes
+
+Enfin, on estime l'association entre les covariables et l'appartenance aux classes tout en tenant compte de l'erreur de classification caractérisée à l'étape précédente.
+
+L'objectif est donc de conserver autant que possible la structure latente définie à la première étape tout en évitant de traiter la classification modale comme parfaitement exacte.
+
+## Pourquoi cette séparation est-elle utile?
+
+Elle protège deux éléments importants.
+
+Premièrement, elle préserve l'interprétation des classes. Les profils ont été définis à partir des indicateurs choisis pour représenter le phénomène étudié.
+
+Deuxièmement, elle reconnaît que l'appartenance individuelle à ces profils est incertaine.
+
+On évite ainsi deux extrêmes :
+
+- ignorer complètement l'incertitude en traitant les classes modales comme observées;
+- laisser chaque nouvelle covariable modifier la structure latente que l'on souhaite étudier.
+
+## Le modèle de relation avec les covariables
+
+Lorsque la variable latente possède plus de deux classes, l'association avec une covariable peut être exprimée à l'aide d'une logique de régression logistique multinomiale.
+
+Une classe est choisie comme **classe de référence**.
+
+Pour une autre classe $c$, on peut représenter le contraste par
+
+$$
+\log
+\left[
+\frac{P(C=c\mid X)}
+{P(C=r\mid X)}
+\right]
+=
+\alpha_c+\beta_cX,
+$$
+
+où $r$ désigne la classe de référence.
+
+Le coefficient $\beta_c$ décrit alors l'association entre la covariable $X$ et le contraste entre la classe $c$ et la classe de référence.
+
+Cette équation ressemble à une régression multinomiale ordinaire, mais l'approche en trois étapes tient compte du fait que $C$ est une variable latente estimée avec erreur de classification.
+
+## Interpréter le signe d'un coefficient
+
+Supposons que la classe 1 soit la référence et que, pour la classe 2,
+
+$$
+\beta_2=0.45.
+$$
+
+Un coefficient positif indique que lorsque $X$ augmente, les chances relatives d'appartenir à la classe 2 plutôt qu'à la classe 1 augmentent.
+
+Si
+
+$$
+\beta_2=-0.45,
+$$
+
+elles diminuent.
+
+Le signe ne doit jamais être interprété sans identifier clairement :
+
+- la covariable;
+- la classe comparée;
+- la classe de référence.
+
+Changer la classe de référence change la formulation du contraste, même si les données et le modèle demeurent les mêmes.
+
+## De la valeur brute au rapport de chances
+
+Comme dans une régression logistique, on peut exponentier un coefficient :
+
+$$
+OR=\exp(\beta_c).
+$$
+
+Si
+
+$$
+\beta_c=0.45,
+$$
+
+alors
+
+$$
+\exp(0.45)\approx1.57.
+$$
+
+Pour une augmentation d'une unité de $X$, les chances relatives d'appartenir à la classe $c$ plutôt qu'à la classe de référence sont alors multipliées par environ 1.57, toutes choses égales par ailleurs dans le modèle considéré.
+
+Si
+
+$$
+\beta_c=-0.45,
+$$
+
+on obtient
+
+$$
+\exp(-0.45)\approx0.64.
+$$
+
+Les chances relatives sont alors multipliées par environ 0.64.
+
+Le rapport de chances est souvent plus intuitif que le coefficient logarithmique, mais il faut toujours conserver le contraste entre les deux classes dans son interprétation.
+
+## Variables continues et catégorielles
+
+Une covariable continue peut être interprétée selon une variation d'une unité, à condition que cette unité ait un sens.
+
+Pour l'âge mesuré en années, un coefficient décrit l'association correspondant à une année supplémentaire. Pour un score allant de 0 à 100, une unité peut être substantiellement très petite; une interprétation sur 5 ou 10 unités peut alors être plus parlante si elle est calculée correctement.
+
+Une covariable catégorielle nécessite une catégorie de référence. Les coefficients comparent alors les différentes catégories à cette référence pour chacun des contrastes entre classes.
+
+L'interprétation comporte donc potentiellement deux références : une **classe latente de référence** et une **catégorie de covariable de référence**.
+
+Cette double référence doit être explicitée pour éviter des conclusions inversées.
+
+## Erreur-type, statistique de test et valeur de p
+
+Un coefficient estimé n'est pas connu avec certitude.
+
+L'erreur-type renseigne sur sa précision. Une estimation importante accompagnée d'une très grande erreur-type peut être beaucoup moins convaincante qu'une estimation de même taille estimée précisément.
+
+Une statistique de test peut être construite à partir du rapport entre le coefficient et son erreur-type, et une valeur de $p$ peut être utilisée pour évaluer l'hypothèse nulle selon laquelle le coefficient est égal à zéro.
+
+Une petite valeur de $p$ indique que les données fournissent des arguments contre l'absence d'association pour le contraste considéré.
+
+Mais, comme toujours, la valeur de $p$ ne mesure ni l'importance substantielle de l'association ni la probabilité que l'hypothèse de recherche soit vraie.
+
+L'amplitude du coefficient, son incertitude et le contexte doivent être interprétés ensemble.
+
+## Un exemple
+
+Supposons que trois classes d'habitudes d'étude aient été retenues :
+
+- classe 1 : étude régulière et préparée;
+- classe 2 : étude principalement de dernière minute;
+- classe 3 : révision partielle et tardive.
+
+La classe 1 est utilisée comme référence.
+
+On étudie l'association avec une covariable $X$ représentant le nombre d'heures de travail rémunéré par semaine.
+
+Supposons que l'analyse fournisse :
+
+| Contraste | Coefficient | Erreur-type | $p$ |
+|:---|---:|---:|---:|
+| Classe 2 vs classe 1 | 0.06 | 0.02 | 0.003 |
+| Classe 3 vs classe 1 | 0.02 | 0.02 | 0.31 |
+
+### Qu'est-ce que je regarde?
+
+Des coefficients décrivant l'association entre les heures de travail rémunéré et les chances relatives d'appartenir à chacune des classes comparativement à la classe 1.
+
+### Comment dois-je le lire?
+
+Pour le contraste classe 2 contre classe 1, le coefficient positif indique qu'un nombre plus élevé d'heures de travail est associé à des chances relatives plus élevées d'appartenir au profil d'étude principalement de dernière minute plutôt qu'au profil d'étude régulière et préparée.
+
+Le coefficient de 0.06 correspond à
+
+$$
+\exp(0.06)\approx1.06.
+$$
+
+Chaque heure supplémentaire est donc associée à une multiplication d'environ 1.06 des chances relatives du contraste classe 2 contre classe 1, selon ce modèle.
+
+Pour la classe 3 contre la classe 1, l'association estimée est plus faible et la valeur de $p$ ne fournit pas d'argument convaincant contre un coefficient nul.
+
+### Qu'est-ce que je peux conclure?
+
+Les données indiquent une association entre le nombre d'heures de travail rémunéré et la distribution des appartenances aux classes, particulièrement pour le contraste entre les classes 2 et 1.
+
+### Qu'est-ce que je ne peux pas conclure?
+
+On ne peut pas conclure que travailler davantage **cause** l'appartenance au profil d'étude de dernière minute.
+
+Une autre variable peut être liée simultanément au travail rémunéré et aux habitudes d'étude. L'ordre temporel peut également être incertain.
+
+Enfin, les classes demeurent des structures latentes estimées; elles ne deviennent pas des catégories observées simplement parce qu'une covariable leur est associée.
+
+## Association n'est pas causalité
+
+Cette précaution mérite une section entière.
+
+Une analyse de covariables répond à une question d'**association** :
+
+> La distribution des classes varie-t-elle selon la covariable?
+
+Elle ne répond pas automatiquement à :
+
+> La covariable produit-elle ou cause-t-elle l'appartenance à une classe?
+
+Pour interpréter causalement un coefficient, il faudrait des hypothèses et un plan de recherche beaucoup plus exigeants : temporalité, contrôle des facteurs de confusion, définition d'une intervention, absence de biais de sélection et autres conditions selon le problème étudié.
+
+La sophistication du modèle latent ne transforme pas une étude observationnelle en expérience.
+
+::: {.callout-warning title="Une formulation à éviter"}
+« L'âge augmente la probabilité d'appartenir à la classe 2 » peut facilement être compris comme une relation causale. Dans une analyse associative, une formulation plus prudente est : « Un âge plus élevé est associé à une probabilité relative plus élevée d'appartenir à la classe 2 plutôt qu'à la classe de référence. »
+:::
+
+## Prédicteur : un mot à manier avec prudence
+
+Dans le langage de la régression, les covariables sont souvent appelées **prédicteurs**.
+
+Ce terme décrit leur position dans l'équation statistique. Il ne signifie pas nécessairement qu'elles précèdent temporellement les classes, qu'elles les causent ou qu'elles permettent une prédiction individuelle suffisamment précise pour un usage appliqué.
+
+Dans un manuel pédagogique, le terme **covariable** est souvent plus prudent lorsqu'on souhaite insister sur une association externe aux classes.
+
+## Pourquoi l'incertitude de classification influence-t-elle l'association?
+
+Supposons que deux classes soient très bien séparées. La plupart des probabilités postérieures maximales sont proches de 1.
+
+Dans ce cas, la classe modale ressemble beaucoup à une variable observée sans erreur. La correction pour incertitude peut avoir un effet relativement limité.
+
+Supposons maintenant que les classes se chevauchent fortement. De nombreuses observations possèdent des probabilités comme
+
+$$
+(0.45,\ 0.40,\ 0.15).
+$$
+
+Une analyse naïve les force malgré tout dans une seule classe.
+
+Si l'incertitude de classification est liée à la covariable ou si les erreurs se répartissent différemment entre les classes, l'association estimée à partir des seules classes modales peut être déformée.
+
+L'approche en trois étapes cherche à conserver cette information plutôt que de faire comme si chaque attribution était certaine.
+
+## Une bonne séparation reste donc importante
+
+Le chapitre précédent a montré que l'entropie et les probabilités postérieures décrivent la qualité de séparation.
+
+Nous voyons maintenant une conséquence supplémentaire.
+
+Une mauvaise séparation ne complique pas seulement la description des appartenances individuelles. Elle rend également plus délicate l'étude des relations entre les classes et des variables externes.
+
+La procédure en trois étapes permet de tenir compte de l'incertitude, mais elle ne transforme pas une structure très mal séparée en classification parfaite.
+
+Si les classes sont presque indiscernables, il faut d'abord se demander si leur distinction est substantiellement défendable.
+
+## Les classes doivent être interprétées avant les covariables
+
+Une erreur fréquente consiste à examiner immédiatement quels coefficients sont significatifs et à utiliser ensuite les covariables pour donner un sens aux classes.
+
+L'ordre devrait être inverse.
+
+Les classes doivent d'abord être interprétées à partir de leurs **indicateurs et probabilités conditionnelles**.
+
+Ensuite, les covariables permettent d'ajouter une information externe.
+
+Supposons qu'une classe soit caractérisée par une forte probabilité de comportements préventifs et qu'elle soit plus fréquente chez les personnes plus âgées.
+
+L'âge ne devient pas pour autant un élément définissant le profil. Il s'agit d'une caractéristique associée à ce profil.
+
+Cette séparation protège l'interprétation contre une circularité dans laquelle les classes seraient nommées à partir de variables qui n'ont pas servi à les construire.
+
+## Plusieurs covariables
+
+Lorsqu'un modèle comprend plusieurs covariables, chaque coefficient doit être interprété conditionnellement aux autres variables incluses selon la structure du modèle.
+
+L'ajout de covariables peut modifier les coefficients en raison des associations entre celles-ci.
+
+Une relation observée dans un modèle simple peut diminuer, augmenter ou changer lorsque d'autres variables sont introduites.
+
+Il faut donc toujours préciser quelles covariables sont présentes dans l'analyse.
+
+La présence de plusieurs covariables ne garantit pas davantage une interprétation causale. « Ajusté pour plusieurs variables » n'est pas synonyme de « causalement identifié ».
+
+## La classe de référence est une convention
+
+Dans une régression multinomiale, une classe doit servir de référence.
+
+Cette classe n'est pas statistiquement plus fondamentale que les autres.
+
+Si la classe 1 est la référence, on obtient des coefficients pour les contrastes
+
+$$
+C=2\text{ vs }C=1
+$$
+
+et
+
+$$
+C=3\text{ vs }C=1.
+$$
+
+Si l'on choisissait plutôt la classe 3 comme référence, les coefficients seraient reformulés.
+
+Le modèle sous-jacent n'aurait pas changé; seuls les contrastes utilisés pour le présenter seraient différents.
+
+Il est donc utile de choisir une référence qui facilite l'interprétation, mais il faut toujours la nommer explicitement.
+
+## Les numéros de classes restent arbitraires
+
+Le problème du label switching ne disparaît pas lorsqu'on introduit des covariables.
+
+Une classe appelée « 1 » dans une estimation n'a pas une identité substantielle attachée au numéro 1.
+
+C'est pourquoi LatentClass doit maintenir une correspondance cohérente entre les classes issues du modèle LCA et celles utilisées dans la procédure en trois étapes.
+
+Pour l'utilisateur, la bonne pratique demeure la même : interpréter les classes selon leurs profils et leurs étiquettes substantielles, jamais selon leur numéro seul.
+
+## Ce que fait LatentClass
+
+LatentClass utilise une véritable procédure en trois étapes pour l'analyse des covariables.
+
+La structure des classes est d'abord estimée à partir des indicateurs. L'incertitude de classification est ensuite prise en compte, puis les covariables sont reliées aux classes sans être utilisées pour reconstruire les profils initiaux.
+
+L'application s'appuie pour cette étape sur la procédure `three_step()` du package `tseLCA`, qui met en œuvre les versions corrigées de l'approche en trois étapes développées ultérieurement pour tenir compte du biais introduit par l'incertitude de classification [@vermunt2010; @bakk2013; @asparouhov2014].
+
+![Sortie réelle de l'analyse en trois étapes dans l'onglet Analyse > Covariables de LatentClass. Ici, le modèle sélectionné comporte deux classes et la classe 2 sert de référence (plutôt que la classe 1 utilisée dans l'exemple hypothétique plus haut) : le principe de lecture reste identique.](images/chap9-onglet-covariables.png){#fig-onglet-covariables fig-align="center" width="80%"}
+
+Le résultat doit être lu comme une analyse de l'**association entre covariables et appartenance latente**, corrigée pour tenir compte de l'incertitude de classification selon cette procédure.
+
+::: {.callout-note title="Dans LatentClass"}
+Une covariable statistiquement associée à une classe ne devient pas un indicateur de cette classe et ne prouve pas une relation causale. Elle apporte une information externe sur la façon dont les probabilités d'appartenance varient selon les caractéristiques étudiées.
+:::
+
+## Une séquence de lecture dans LatentClass
+
+Avant d'ouvrir les résultats des covariables, assurez-vous que la solution de classes a déjà été retenue et interprétée.
+
+Commencez par identifier la **classe de référence**.
+
+Pour chaque covariable, repérez ensuite le contraste concerné. Un coefficient n'a aucun sens sans savoir quelle classe est comparée à quelle autre.
+
+Examinez le signe et l'amplitude du coefficient, puis son erreur-type et la valeur de $p$.
+
+Si l'interprétation en log-chances est peu intuitive, l'exponentiation du coefficient peut aider à raisonner en rapport de chances, à condition de conserver explicitement le contraste entre classes.
+
+Enfin, revenez à la question de recherche. Demandez-vous si vous décrivez une association ou si votre formulation glisse involontairement vers une affirmation causale.
+
+## Une grille d'interprétation
+
+### Qu'est-ce que je regarde?
+
+Une relation statistique entre une ou plusieurs covariables externes et les probabilités d'appartenance aux classes, estimée en tenant compte de l'incertitude de classification par une approche en trois étapes.
+
+### Comment dois-je le lire?
+
+Chaque coefficient compare une classe à une classe de référence. Son signe indique la direction de l'association; son amplitude décrit la variation des log-chances relatives et son exponentielle peut être interprétée comme un rapport de chances.
+
+### Qu'est-ce que je peux conclure?
+
+Je peux déterminer si certaines caractéristiques externes sont associées à une distribution différente des appartenances aux classes et quantifier cette association selon le modèle.
+
+### Qu'est-ce que je ne peux pas conclure?
+
+Je ne peux pas considérer les classes comme parfaitement observées, utiliser la covariable pour redéfinir après coup la signification des profils, ni transformer une association en relation causale sans hypothèses supplémentaires.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Traiter la classe modale comme une variable observée sans erreur pour l'analyse des covariables | Deux personnes classifiées dans la même classe peuvent avoir des probabilités postérieures très différentes; l'incertitude disparaît si on ne garde que la classe modale | Utiliser l'approche en trois étapes, qui tient compte de l'incertitude de classification |
+| Utiliser une covariable comme indicateur, ou l'inverse | Cela brouille la distinction entre ce qui définit les classes et ce qui leur est associé après coup | Se demander pour chaque variable si elle sert à construire les classes ou à les expliquer |
+| Interpréter un coefficient sans préciser la covariable, la classe comparée et la classe de référence | Le signe et l'amplitude d'un coefficient n'ont de sens que par rapport à un contraste précis | Toujours nommer explicitement les trois éléments avant d'interpréter un coefficient |
+| Confondre association statistique et causalité (« l'âge augmente la probabilité… ») | Une analyse de covariables répond à une question d'association, pas de causalité, sauf hypothèses supplémentaires beaucoup plus exigeantes | Préférer une formulation associative (« est associé à une probabilité relative plus élevée de… ») |
+| Interpréter ou nommer les classes à partir des covariables avant de les avoir interprétées à partir des indicateurs | Cela crée une circularité : les classes seraient nommées à partir de variables qui n'ont pas servi à les construire | Toujours interpréter les classes à partir des indicateurs d'abord, puis ajouter les covariables comme information externe |
+| Croire que changer la classe de référence change le modèle sous-jacent | La classe de référence est une convention de présentation, pas une propriété statistiquement fondamentale | Se rappeler que seuls les contrastes présentés changent, pas le modèle lui-même |
+
+## Ce qu'il faut retenir
+
+Les indicateurs et les covariables jouent des rôles différents. Les indicateurs définissent la structure des classes; les covariables servent à étudier des caractéristiques externes associées à cette structure.
+
+Une analyse naïve fondée uniquement sur les classes modales ignore l'incertitude de classification. Deux personnes peuvent recevoir la même classe tout en ayant des probabilités postérieures très différentes.
+
+L'approche en trois étapes sépare l'estimation de la structure latente, la caractérisation de l'erreur de classification et l'analyse des covariables. Elle permet ainsi d'étudier des associations externes tout en préservant davantage la structure des classes et en tenant compte de l'incertitude d'appartenance.
+
+Les coefficients s'interprètent relativement à une classe de référence. Leur signe, leur amplitude, leur erreur-type et leur valeur de $p$ doivent être considérés conjointement. L'exponentiation d'un coefficient fournit un rapport de chances pour le contraste correspondant.
+
+Enfin, une association entre une covariable et les classes ne constitue pas une preuve causale. La LCA et la procédure en trois étapes peuvent être statistiquement sophistiquées; elles ne remplacent pas les conditions nécessaires à une inférence causale.
+
+Nous avons maintenant parcouru presque tout le raisonnement d'une LCA réelle. Le prochain chapitre exploitera une possibilité que les données réelles ne nous offrent jamais : **connaître les classes qui ont réellement généré les observations**. La simulation nous permettra alors de demander ce que signifie véritablement « retrouver » une structure latente et de distinguer récupération du nombre de classes, des profils, des proportions et des appartenances individuelles.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+Pourquoi la stratégie « classifier puis analyser » (utiliser la classe modale comme variable observée) pose-t-elle problème?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Elle ignore l'incertitude de classification. Deux personnes classifiées dans la même classe modale peuvent avoir des probabilités postérieures très différentes (par exemple 0,94 contre 0,36); traiter les deux comme identiques peut sous-estimer l'incertitude et déformer l'association estimée avec les covariables.
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+La classe 1 est la référence, et $\beta_2=0{,}45$ pour une covariable $X$. Que signifie ce coefficient?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Lorsque $X$ augmente, les chances relatives d'appartenir à la classe 2 plutôt qu'à la classe 1 (la référence) augmentent. Le signe et l'amplitude ne peuvent être interprétés qu'en précisant la covariable, la classe comparée et la classe de référence.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Un chercheur change la classe de référence de la classe 1 à la classe 3. Le modèle sous-jacent a-t-il changé?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Le modèle sous-jacent reste le même; seuls les contrastes utilisés pour le présenter changent. La classe de référence est une convention de présentation, pas une propriété statistiquement fondamentale d'une classe.
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Une analyse trouve qu'un âge plus élevé est associé à une probabilité relative plus élevée d'appartenir à la classe 2. Peut-on écrire « l'âge augmente la probabilité d'appartenir à la classe 2 »?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non, cette formulation suggère une relation causale. Une formulation plus prudente serait : « Un âge plus élevé est associé à une probabilité relative plus élevée d'appartenir à la classe 2 plutôt qu'à la classe de référence. » Une association statistique n'établit pas la causalité sans hypothèses supplémentaires.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Doit-on interpréter les classes à partir des covariables ou des indicateurs en premier?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Des indicateurs. Les classes doivent d'abord être interprétées à partir de leurs probabilités conditionnelles sur les indicateurs. Les covariables ajoutent ensuite une information externe, mais ne doivent jamais servir à définir ou renommer les profils après coup — cela créerait une circularité dans l'interprétation.
+:::
+:::
+
+::: {.callout-tip title="Question 6"}
+Deux classes se chevauchent fortement, avec de nombreuses observations ayant des probabilités postérieures proches de $(0{,}45,\ 0{,}40,\ 0{,}15)$. L'approche en trois étapes règle-t-elle automatiquement ce problème?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. L'approche en trois étapes tient compte de l'incertitude de classification, mais elle ne transforme pas une structure très mal séparée en classification parfaite. Si les classes sont presque indiscernables, il faut d'abord se demander si leur distinction est substantiellement défendable.
+:::
+:::

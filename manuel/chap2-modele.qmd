@@ -1,0 +1,578 @@
+# Comprendre le modèle de classes latentes
+
+Le premier chapitre a présenté l'analyse de classes latentes comme une façon de représenter l'hétérogénéité d'une population au moyen de profils qui ne sont pas directement observés. Nous allons maintenant examiner **comment le modèle réalise cette représentation**.
+
+L'objectif n'est pas de développer toute la théorie mathématique des modèles de mélange. Il est plutôt de comprendre suffisamment bien le mécanisme probabiliste pour pouvoir interpréter correctement les résultats d'une LCA. Trois éléments seront particulièrement importants : les probabilités des classes, les probabilités conditionnelles de réponse et l'hypothèse d'indépendance locale.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir expliquer comment une LCA transforme plusieurs indicateurs catégoriels en un modèle comportant des classes latentes, interpréter les principaux paramètres du modèle et comprendre le rôle précis de l'indépendance locale.
+:::
+
+## Des réponses observées à une variable non observée
+
+Supposons que nous observions $J$ indicateurs catégoriels, notés $Y_1,Y_2,\ldots,Y_J$. Pour chaque personne, nous connaissons ses réponses à ces indicateurs. En revanche, nous supposons l'existence d'une variable catégorielle latente $C$ comportant $K$ classes, mais nous n'observons pas directement la valeur de $C$.
+
+Le modèle doit donc établir un lien entre deux niveaux :
+
+- ce qui est **observé**, c'est-à-dire les réponses aux indicateurs;
+- ce qui est **latent**, c'est-à-dire la classe qui pourrait expliquer le profil de réponses.
+
+La LCA suppose que les personnes appartenant à différentes classes n'ont pas les mêmes probabilités de réponse. C'est cette variation des probabilités qui permet aux classes de se distinguer.
+
+Prenons quatre indicateurs binaires sur des habitudes d'étude. Une classe peut présenter de fortes probabilités de réviser régulièrement et de préparer les lectures, alors qu'une autre présente une forte probabilité d'étudier principalement à la veille des examens. Les classes ne sont pas définies par une règle comme « trois réponses positives ou plus ». Elles sont définies par **des profils de probabilités**.
+
+## Les probabilités des classes
+
+Le premier ensemble de paramètres concerne la taille relative des classes. Pour une classe $c$, on note généralement sa probabilité
+
+$$
+\pi_c=P(C=c).
+$$
+
+Cette quantité représente la probabilité qu'une observation choisie au hasard dans la population appartienne à la classe $c$. Elle peut également être interprétée comme la proportion estimée de la population appartenant à cette classe.
+
+Si un modèle à trois classes produit
+
+$$
+\pi_1=0.50,\qquad
+\pi_2=0.30,\qquad
+\pi_3=0.20,
+$$
+
+le modèle estime que 50 % de la population appartient à la première classe, 30 % à la deuxième et 20 % à la troisième.
+
+Les probabilités de classes doivent satisfaire deux conditions :
+
+$$
+0\leq \pi_c\leq 1
+$$
+
+et
+
+$$
+\sum_{c=1}^{K}\pi_c=1.
+$$
+
+Ces probabilités décrivent la structure de la population **avant de tenir compte du profil particulier d'une observation**. Elles ne doivent donc pas être confondues avec les probabilités postérieures d'appartenance, qui seront calculées pour chaque observation après avoir considéré ses réponses.
+
+::: {.callout-important title="Deux probabilités à ne pas confondre"}
+La probabilité de classe $P(C=c)$ décrit la fréquence estimée d'une classe dans la population. La probabilité postérieure $P(C=c\mid \mathbf{Y}=\mathbf{y})$ décrit plutôt la plausibilité qu'une observation particulière appartienne à cette classe compte tenu de son profil de réponses. Nous développerons cette seconde quantité au chapitre consacré à la classification.
+:::
+
+## Les probabilités conditionnelles de réponse
+
+Le deuxième ensemble de paramètres décrit les classes elles-mêmes.
+
+Supposons que l'indicateur $Y_j$ possède plusieurs catégories de réponse. Pour une catégorie $r$, la LCA estime une probabilité de la forme
+
+$$
+P(Y_j=r\mid C=c).
+$$
+
+Elle répond à une question très concrète : **si une personne appartient à la classe $c$, quelle est la probabilité qu'elle donne la réponse $r$ à l'indicateur $j$?**
+
+Pour un indicateur binaire codé 0 et 1, on peut par exemple obtenir
+
+$$
+P(Y_1=1\mid C=1)=0.90
+$$
+
+et
+
+$$
+P(Y_1=1\mid C=2)=0.25.
+$$
+
+L'indicateur $Y_1$ distingue alors fortement les deux classes : la réponse 1 est très probable dans la première et beaucoup moins probable dans la deuxième.
+
+À l'inverse, si l'on obtenait
+
+$$
+P(Y_2=1\mid C=1)=0.56
+$$
+
+et
+
+$$
+P(Y_2=1\mid C=2)=0.52,
+$$
+
+l'indicateur $Y_2$ contribuerait beaucoup moins à différencier ces deux classes.
+
+Les probabilités conditionnelles constituent donc la matière première de l'interprétation. Pour comprendre une classe, on ne regarde pas seulement sa taille : on examine **comment son profil de probabilités diffère de celui des autres classes**.
+
+## Un indicateur peut comporter plus de deux catégories
+
+La logique ne change pas lorsque les indicateurs ne sont pas binaires.
+
+Supposons qu'une question sur la fréquence d'une activité possède trois catégories : « jamais », « parfois » et « souvent ». Pour une classe donnée, le modèle pourrait estimer
+
+$$
+P(Y_j=\text{jamais}\mid C=c)=0.10,
+$$
+
+$$
+P(Y_j=\text{parfois}\mid C=c)=0.25,
+$$
+
+et
+
+$$
+P(Y_j=\text{souvent}\mid C=c)=0.65.
+$$
+
+Ces trois probabilités doivent totaliser 1 pour cet indicateur et cette classe.
+
+La LCA ne nécessite pas que toutes les variables aient le même nombre de catégories. Un modèle peut comporter, par exemple, deux indicateurs binaires, un indicateur à trois catégories et un autre à quatre catégories. Le principe demeure le même : chaque classe possède sa propre distribution de probabilités pour chacun des indicateurs.
+
+Cette caractéristique est importante dans **LatentClass**, puisque l'application permet de travailler avec des indicateurs catégoriels comportant plusieurs modalités et conserve les catégories originales lors de l'analyse.
+
+## Du profil individuel au profil de réponse
+
+Pour comprendre comment les deux familles de probabilités se combinent, considérons une personne ayant répondu à quatre indicateurs binaires de la manière suivante :
+
+$$
+(Y_1,Y_2,Y_3,Y_4)=(1,1,0,1).
+$$
+
+Cette combinaison est appelée un **profil de réponse**.
+
+Dans une LCA, on cherche à déterminer avec quelle probabilité un tel profil pourrait être observé si la personne appartenait à chacune des classes possibles.
+
+Supposons, par exemple, que dans la classe 1 les réponses 1 à $Y_1$, $Y_2$ et $Y_4$ soient très probables et que la réponse 0 à $Y_3$ soit également très probable. Le profil $(1,1,0,1)$ sera alors très compatible avec la classe 1.
+
+Si, dans la classe 2, les probabilités vont généralement dans le sens inverse, ce même profil sera beaucoup moins compatible avec cette classe.
+
+La LCA utilise donc **l'ensemble du profil de réponses**, et non un seul indicateur isolé, pour caractériser la compatibilité d'une observation avec chaque classe.
+
+## Le rôle de l'indépendance locale
+
+Nous avons vu au chapitre précédent que l'indépendance locale constitue l'hypothèse structurante de la LCA classique. Nous pouvons maintenant préciser son rôle mathématique.
+
+Conditionnellement à la classe $C=c$, le modèle suppose que les réponses aux différents indicateurs sont indépendantes. Pour un profil particulier $(y_1,\ldots,y_J)$, on peut alors écrire
+
+$$
+P(Y_1=y_1,\ldots,Y_J=y_J\mid C=c)
+=
+\prod_{j=1}^{J}
+P(Y_j=y_j\mid C=c).
+$$
+
+Cette équation exprime une idée simple : **à l'intérieur d'une classe**, la probabilité d'un profil complet peut être obtenue en multipliant les probabilités conditionnelles associées à chacune de ses réponses.
+
+Supposons qu'une classe possède les probabilités suivantes pour le profil $(1,1,0,1)$ :
+
+$$
+P(Y_1=1\mid C=c)=0.80,
+$$
+
+$$
+P(Y_2=1\mid C=c)=0.70,
+$$
+
+$$
+P(Y_3=0\mid C=c)=0.90,
+$$
+
+et
+
+$$
+P(Y_4=1\mid C=c)=0.60.
+$$
+
+Sous l'hypothèse d'indépendance locale, la probabilité du profil dans cette classe est
+
+$$
+0.80\times0.70\times0.90\times0.60=0.3024.
+$$
+
+Ainsi, environ 30 % des personnes appartenant à cette classe seraient attendues avec ce profil précis, si les probabilités du modèle correspondent exactement à la population.
+
+Cette multiplication est possible précisément parce que le modèle suppose qu'une fois la classe connue, aucune association résiduelle supplémentaire n'est nécessaire pour représenter les réponses.
+
+## Pourquoi les indicateurs peuvent-ils être associés dans l'ensemble de la population?
+
+L'indépendance locale peut sembler paradoxale. Si les indicateurs sont supposés indépendants, pourquoi utiliser une méthode conçue précisément pour étudier des configurations de réponses associées?
+
+La réponse est que l'indépendance est **conditionnelle à la classe**, et non marginale dans la population.
+
+Imaginons deux classes. Dans la première, les probabilités de réponses positives à plusieurs indicateurs sont toutes élevées. Dans la deuxième, elles sont toutes faibles. Si nous mélangeons les deux classes dans un seul échantillon, les réponses positives auront tendance à apparaître ensemble. Les indicateurs seront donc associés dans la population globale.
+
+Cependant, à l'intérieur de chacune des classes, cette association peut disparaître ou devenir suffisamment faible pour que le modèle d'indépendance locale soit raisonnable.
+
+La variable latente joue ainsi le rôle d'une structure explicative : elle transforme une population globalement hétérogène et des indicateurs associés en plusieurs sous-populations dans lesquelles les réponses sont supposées localement indépendantes.
+
+## Le modèle de mélange
+
+Nous disposons maintenant des éléments nécessaires pour écrire l'équation centrale d'une LCA, telle qu'elle est présentée classiquement dans la littérature méthodologique [@vermunt2002].
+
+La probabilité d'observer un profil de réponses particulier dans l'ensemble de la population est
+
+$$
+P(Y_1=y_1,\ldots,Y_J=y_J)
+=
+\sum_{c=1}^{K}
+P(C=c)
+\prod_{j=1}^{J}
+P(Y_j=y_j\mid C=c).
+$$
+
+Cette équation mérite d'être lue lentement.
+
+Le produit
+
+$$
+\prod_{j=1}^{J}
+P(Y_j=y_j\mid C=c)
+$$
+
+représente la probabilité du profil de réponses **à l'intérieur de la classe $c$**.
+
+Cette probabilité est ensuite multipliée par
+
+$$
+P(C=c),
+$$
+
+qui représente la fréquence de cette classe dans la population.
+
+Enfin, le symbole de sommation indique que l'on additionne la contribution de toutes les classes possibles.
+
+Autrement dit, la distribution observée des réponses est représentée comme un **mélange de plusieurs distributions propres aux classes latentes**.
+
+```{dot}
+//| label: fig-modele-melange
+//| fig-cap: "Le modèle de mélange : chaque classe génère sa propre distribution de profils, combinées selon les proportions π_c."
+//| fig-align: center
+//| echo: false
+
+digraph {
+  graph [
+    layout = dot,
+    rankdir = TB,
+    nodesep = 0.55,
+    ranksep = 0.75,
+    fontname = "Arial",
+    splines = false
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 15,
+    margin = "0.2,0.14"
+  ]
+
+  edge [
+    arrowsize = 0.9,
+    penwidth = 1.2
+  ]
+
+  C1 [label = "Classe 1\nP(C=1) = π₁\nP(Yⱼ | C=1)", style="rounded,filled", fillcolor="#D6E9C6"]
+  C2 [label = "Classe 2\nP(C=2) = π₂\nP(Yⱼ | C=2)", style="rounded,filled", fillcolor="#D9EDF7"]
+  C3 [label = "Classe 3\nP(C=3) = π₃\nP(Yⱼ | C=3)", style="rounded,filled", fillcolor="#FCF4D9"]
+
+  D1 [label = "Profils de réponse\ntypiques de la classe 1", shape=ellipse]
+  D2 [label = "Profils de réponse\ntypiques de la classe 2", shape=ellipse]
+  D3 [label = "Profils de réponse\ntypiques de la classe 3", shape=ellipse]
+
+  M [label = "Distribution observée\ndans la population\n(mélange pondéré)", style="rounded,filled", fillcolor="#F2DEDE", width=2.4]
+
+  C1 -> D1
+  C2 -> D2
+  C3 -> D3
+
+  D1 -> M
+  D2 -> M
+  D3 -> M
+
+  { rank = same; C1; C2; C3 }
+  { rank = same; D1; D2; D3 }
+}
+```
+
+::: {.callout-note title="Lecture intuitive de l'équation"}
+Pour expliquer la fréquence d'un profil de réponses dans la population, la LCA demande : « Quelle est la probabilité de ce profil dans la classe 1, pondérée par la taille de la classe 1? Puis dans la classe 2, pondérée par la taille de la classe 2? Et ainsi de suite. » La somme de ces contributions donne la probabilité globale du profil.
+:::
+
+## Un petit exemple numérique
+
+Considérons deux indicateurs binaires, $Y_1$ et $Y_2$, et un modèle à deux classes.
+
+Supposons que les probabilités des classes soient
+
+$$
+P(C=1)=0.60
+$$
+
+et
+
+$$
+P(C=2)=0.40.
+$$
+
+Pour la classe 1, supposons
+
+$$
+P(Y_1=1\mid C=1)=0.80
+$$
+
+et
+
+$$
+P(Y_2=1\mid C=1)=0.70.
+$$
+
+Pour la classe 2, supposons plutôt
+
+$$
+P(Y_1=1\mid C=2)=0.20
+$$
+
+et
+
+$$
+P(Y_2=1\mid C=2)=0.30.
+$$
+
+Nous voulons calculer la probabilité d'observer le profil $(Y_1,Y_2)=(1,1)$.
+
+Dans la classe 1, l'indépendance locale donne
+
+$$
+P(Y_1=1,Y_2=1\mid C=1)
+=
+0.80\times0.70
+=
+0.56.
+$$
+
+La contribution de cette classe à la population est donc
+
+$$
+0.60\times0.56=0.336.
+$$
+
+Dans la classe 2,
+
+$$
+P(Y_1=1,Y_2=1\mid C=2)
+=
+0.20\times0.30
+=
+0.06,
+$$
+
+et sa contribution est
+
+$$
+0.40\times0.06=0.024.
+$$
+
+La probabilité globale du profil $(1,1)$ est donc
+
+$$
+0.336+0.024=0.36.
+$$
+
+Le modèle prévoit ainsi que 36 % de la population présente ce profil.
+
+Ce calcul illustre le mécanisme fondamental de la LCA : **chaque classe génère les réponses selon son propre profil de probabilités, puis les classes sont mélangées selon leurs proportions dans la population**.
+
+## Ce qui distingue réellement deux classes
+
+Deux classes sont différentes lorsqu'elles présentent des profils de probabilités conditionnelles différents. Cette affirmation semble évidente, mais elle est essentielle pour l'interprétation.
+
+Considérons deux classes ayant exactement les mêmes probabilités conditionnelles sur tous les indicateurs. Même si le logiciel leur attribuait des noms différents, elles ne représenteraient pas deux profils substantiellement distincts. La séparation entre les classes vient donc des différences dans les distributions de réponses.
+
+Certaines variables peuvent être particulièrement discriminantes. Une probabilité de 0.90 dans une classe et de 0.10 dans une autre crée une forte différence. D'autres indicateurs peuvent avoir des probabilités semblables dans toutes les classes et contribuer peu à leur distinction.
+
+Il ne faut cependant pas interpréter chaque probabilité séparément. Une classe est définie par **la configuration de l'ensemble de ses probabilités conditionnelles**. Deux classes peuvent être semblables sur certains indicateurs et très différentes sur d'autres.
+
+## Les classes ne sont pas ordonnées automatiquement
+
+Les numéros attribués aux classes n'ont pas de signification intrinsèque. La classe 1 n'est pas nécessairement « plus faible », « meilleure » ou « première » au sens substantiel. Elle est simplement l'une des composantes du modèle.
+
+De plus, une même solution statistique peut être représentée avec des numéros de classes permutés. Une estimation peut appeler un profil « classe 1 » alors qu'une autre estimation pratiquement équivalente l'appelle « classe 3 ». Ce phénomène est appelé **label switching**.
+
+```{dot}
+//| label: fig-label-switching
+//| fig-cap: "Deux estimations du même modèle : les profils sont identiques, seuls les numéros diffèrent."
+//| fig-align: center
+//| echo: false
+
+digraph {
+  graph [
+    layout = dot,
+    rankdir = LR,
+    nodesep = 0.5,
+    ranksep = 1.0,
+    fontname = "Arial",
+    splines = false
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 14,
+    margin = "0.18,0.12"
+  ]
+
+  subgraph cluster_est1 {
+    label = "Estimation 1"
+    fontname = "Arial"
+    fontsize = 14
+    style = "rounded"
+    color = "#666666"
+
+    A1 [label = "Classe 1\nétude régulière", style="rounded,filled", fillcolor="#D6E9C6"]
+    A2 [label = "Classe 2\nétude tardive", style="rounded,filled", fillcolor="#D9EDF7"]
+  }
+
+  subgraph cluster_est2 {
+    label = "Estimation 2 (mêmes données)"
+    fontname = "Arial"
+    fontsize = 14
+    style = "rounded"
+    color = "#666666"
+
+    B1 [label = "Classe 2\nétude régulière", style="rounded,filled", fillcolor="#D6E9C6"]
+    B2 [label = "Classe 1\nétude tardive", style="rounded,filled", fillcolor="#D9EDF7"]
+  }
+
+  A1 -> B1 [label = "  même profil", style=dashed, fontsize=11, fontname="Arial"]
+  A2 -> B2 [label = "  même profil", style=dashed, fontsize=11, fontname="Arial"]
+}
+```
+
+La conséquence pratique est importante : on doit comparer les classes selon leurs probabilités et leurs profils, et non selon leur numéro.
+
+Ce point deviendra particulièrement utile lorsque nous comparerons des classes estimées à des classes génératrices dans les simulations de LatentClass.
+
+## Ce que le modèle estime et ce qu'il ne connaît pas
+
+Une LCA ne découvre pas directement une étiquette cachée attachée à chaque personne. Elle estime les paramètres d'un modèle qui rendent les profils de réponses observés aussi plausibles que possible.
+
+Les quantités fondamentales estimées sont donc :
+
+- les probabilités des classes;
+- les probabilités conditionnelles de réponse dans chacune des classes.
+
+À partir de ces paramètres, il devient ensuite possible de calculer la probabilité qu'une personne appartienne à chaque classe compte tenu de ses réponses.
+
+Cette distinction aide à éviter une conception trop mécanique de la méthode. Les classes ne sont pas d'abord observées puis décrites. Elles sont **inférées simultanément à partir de la distribution des profils de réponses**.
+
+## Que se passe-t-il si l'indépendance locale est imparfaite?
+
+Dans les données réelles, l'indépendance locale peut ne pas être parfaitement respectée. Deux indicateurs peuvent rester associés même après avoir tenu compte des classes.
+
+Cela peut arriver, par exemple, lorsque deux questions sont formulées de manière très semblable, lorsqu'elles mesurent un aspect commun qui n'est pas entièrement représenté par les classes ou lorsqu'un effet de méthode crée une dépendance supplémentaire.
+
+Une dépendance locale résiduelle signifie que le modèle ne reproduit pas complètement la structure des réponses. Elle peut modifier l'estimation des classes ou donner l'impression qu'un nombre plus élevé de classes est nécessaire pour expliquer une association qui provient en réalité d'un lien particulier entre certains indicateurs.
+
+Il serait toutefois excessif de conclure qu'un seul résidu important invalide automatiquement toute l'analyse. Les diagnostics doivent être interprétés dans leur ensemble, en tenant compte de l'ampleur des écarts, de leur concentration sur certains indicateurs et de la cohérence substantielle de la solution.
+
+Dans LatentClass, cette question pourra être examinée au moyen des résidus de profils de réponse et des associations résiduelles bivariées. Nous consacrerons un chapitre complet à leur interprétation.
+
+## Le modèle comme représentation simplifiée
+
+Tout modèle statistique simplifie la réalité. La LCA ne fait pas exception.
+
+Elle représente une population hétérogène à l'aide d'un nombre fini de classes. Cette représentation peut être très utile même si la réalité sous-jacente est plus graduelle, plus complexe ou partiellement continue. Une solution à trois classes ne signifie donc pas nécessairement que trois frontières naturelles séparent parfaitement tous les individus.
+
+Cette idée est particulièrement importante lorsqu'une structure continue est forcée dans un modèle catégoriel. Si les personnes se distribuent en réalité le long d'un continuum, une LCA peut parfois produire plusieurs classes correspondant surtout à différents niveaux de ce continuum. Les classes peuvent alors constituer une approximation descriptive utile sans représenter des types qualitativement distincts.
+
+L'interprétation doit donc toujours revenir à la question de recherche : **les classes offrent-elles une représentation statistiquement adéquate, stable et substantiellement utile des configurations observées?**
+
+## Dans LatentClass : lire les paramètres du modèle
+
+Lorsque vous examinerez une solution dans LatentClass, deux sorties devront être distinguées immédiatement.
+
+Les **proportions de classes** répondent à la question : « Quelle part de la population le modèle attribue-t-il à chacun des profils latents? »
+
+Les **probabilités conditionnelles** répondent plutôt à la question : « Si une observation appartient à cette classe, quelles réponses sont les plus ou les moins probables sur chacun des indicateurs? »
+
+Les graphiques de profils doivent être lus de la même manière. Ils représentent les probabilités conditionnelles de réponse estimées pour les différentes classes. Ils ne représentent pas des scores moyens inventés à partir des catégories et ne doivent pas être interprétés comme s'il s'agissait d'une échelle continue.
+
+![Profils de probabilités conditionnelles pour deux classes latentes, tels qu'affichés dans l'onglet Interprétation de LatentClass.](images/chap2-profils-classes.png){#fig-profils-classes fig-align="center" width="90%"}
+
+::: {.callout-note title="Dans LatentClass"}
+Pour comprendre une classe, commencez par son **profil de probabilités conditionnelles**. Son numéro n'a pas de signification substantielle et sa taille ne suffit pas à la décrire. Cherchez plutôt les catégories de réponse particulièrement probables ou improbables et les indicateurs qui distinguent clairement cette classe des autres.
+:::
+
+## Du modèle à la vraisemblance
+
+Nous savons maintenant comment une LCA attribue une probabilité à chaque profil de réponses. Il reste à comprendre comment les valeurs des paramètres sont choisies.
+
+L'idée générale est la suivante : le modèle cherche les probabilités de classes et les probabilités conditionnelles qui rendent les données effectivement observées aussi plausibles que possible. Cette logique repose sur la **vraisemblance**.
+
+Si certaines valeurs des paramètres attribuent une forte probabilité aux profils fréquemment observés dans l'échantillon et une faible probabilité aux profils rares, elles décriront mieux les données que des valeurs produisant le contraire.
+
+L'estimation par maximum de vraisemblance consiste donc à rechercher les paramètres qui maximisent la vraisemblance des données observées. Cette recherche n'est pas triviale, car les appartenances aux classes sont inconnues. Elle nécessite une procédure numérique itérative et peut conduire à plusieurs maxima locaux.
+
+Nous développerons cette mécanique au chapitre consacré à l'estimation. Pour le moment, il suffit de retenir que les classes et leurs profils ne sont pas dessinés arbitrairement : ils sont estimés de façon à reproduire aussi bien que possible la distribution des réponses observées.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Confondre $P(C=c)$ et la probabilité postérieure $P(C=c\mid \mathbf{Y}=\mathbf{y})$ | La première décrit la population entière; la seconde décrit une observation particulière compte tenu de ses réponses | Toujours préciser de quelle probabilité il s'agit : proportion de classe (avant les réponses) ou probabilité postérieure (après les réponses) |
+| Attribuer une signification substantielle au numéro d'une classe (« la classe 1 est la principale ») | Les numéros de classes sont arbitraires et peuvent changer d'une estimation à l'autre (label switching) | Comparer les classes selon leurs profils de probabilités conditionnelles, jamais selon leur numéro |
+| Lire un graphique de profils comme une échelle continue et en calculer une moyenne | Les probabilités conditionnelles décrivent des catégories, pas des quantités continues | Interpréter chaque probabilité comme la chance d'observer une catégorie de réponse précise dans une classe donnée |
+| Croire qu'une meilleure log-vraisemblance signifie automatiquement un meilleur modèle | Un modèle plus complexe peut presque toujours mieux s'ajuster, sans que le gain soit substantiel | Attendre le chapitre sur la sélection du nombre de classes, qui pénalise la complexité |
+
+## Ce qu'il faut retenir
+
+Le modèle de classes latentes repose sur deux ensembles fondamentaux de paramètres. Les probabilités $P(C=c)$ décrivent la fréquence des classes dans la population. Les probabilités $P(Y_j=r\mid C=c)$ décrivent les réponses attendues à chaque indicateur à l'intérieur de chaque classe.
+
+L'indépendance locale permet de calculer la probabilité d'un profil complet en multipliant les probabilités conditionnelles de ses différentes réponses à l'intérieur d'une classe. La distribution observée dans la population est ensuite obtenue en mélangeant les distributions des différentes classes selon leurs proportions.
+
+Les classes sont donc définies par leurs **profils probabilistes**, et non par une règle de classement imposée à l'avance. Leur numéro est arbitraire, et une observation n'appartient pas nécessairement à une classe avec certitude.
+
+Cette structure probabiliste fournit le socle de tout ce qui suivra : estimation, comparaison du nombre de classes, interprétation des profils, probabilités postérieures, classification et diagnostics.
+
+Le prochain chapitre quittera temporairement la mécanique du modèle pour examiner les données dont il a besoin : comment choisir et coder les indicateurs, comment utiliser la simulation pour comprendre le comportement d'une LCA et comment préparer des données pour LatentClass.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+Un modèle à deux classes donne $P(C=1)=0{,}65$. Que représente exactement ce nombre?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+La proportion estimée de la population appartenant à la classe 1 selon le modèle — et non la probabilité qu'une observation particulière, compte tenu de ses réponses, appartienne à cette classe (cela, c'est la probabilité postérieure, étudiée plus loin dans le manuel).
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+Dans une classe donnée, $P(Y_1=1\mid C=c)=0{,}90$ et $P(Y_2=1\mid C=c)=0{,}88$. Sous l'hypothèse d'indépendance locale, quelle est la probabilité du profil $(Y_1=1,\ Y_2=1)$ dans cette classe?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+$0{,}90\times0{,}88=0{,}792$, soit environ 79 %.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Deux estimations indépendantes du même modèle à trois classes numérotent les classes différemment (par exemple, le profil « étude régulière » est appelé classe 1 dans une estimation et classe 3 dans l'autre). Est-ce un problème?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non, en soi. C'est le phénomène de label switching : les numéros de classes sont arbitraires. Ce qui compte est de comparer les classes selon leurs profils de probabilités conditionnelles, pas selon leur numéro.
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Un graphique de profils montre les probabilités conditionnelles de réponse « oui » à quatre indicateurs binaires pour trois classes. Peut-on calculer une « moyenne » de la classe à partir de ce graphique pour la comparer à une autre variable continue?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Les probabilités conditionnelles décrivent des probabilités catégorielles pour chaque indicateur, pas une échelle continue. Traiter le graphique comme une moyenne ferait perdre le sens catégoriel du modèle.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Pourquoi la log-vraisemblance d'un modèle à quatre classes est-elle presque toujours plus élevée (moins négative) que celle du même modèle à trois classes?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Parce qu'un modèle plus complexe (davantage de paramètres) peut presque toujours mieux s'ajuster aux données observées. Cela ne signifie pas que la quatrième classe est justifiée — c'est précisément pourquoi on doit pénaliser la complexité avec des critères comme l'AIC et le BIC, présentés au chapitre suivant.
+:::
+:::

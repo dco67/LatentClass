@@ -1,0 +1,453 @@
+# Simuler et préparer les données
+
+Une analyse de classes latentes ne peut être meilleure que les indicateurs sur lesquels elle repose. Avant de comparer des modèles à deux, trois ou quatre classes, il faut donc se demander ce que représentent les variables observées, comment leurs catégories sont définies et si elles peuvent raisonnablement révéler les profils que l'on cherche à étudier.
+
+Ce chapitre poursuit deux objectifs complémentaires. Le premier est pratique : comprendre comment organiser et préparer des données catégorielles pour une LCA. Le second est pédagogique : utiliser la simulation pour observer une situation exceptionnelle dans laquelle les classes ayant réellement généré les données sont connues. Cette connaissance permettra plus tard de distinguer beaucoup plus clairement la structure génératrice, les classes estimées et la classification des observations.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir reconnaître une structure de données adaptée à une LCA, choisir et coder des indicateurs catégoriels de façon défendable, distinguer indicateurs et covariables, comprendre le rôle des données manquantes et expliquer ce que la simulation permet d'apprendre sur une méthode fondée sur des classes non observées.
+:::
+
+## Une ligne par observation, un indicateur par variable
+
+La structure de données la plus simple pour une LCA est une matrice dans laquelle chaque ligne représente une observation et chaque colonne un indicateur catégoriel.
+
+Imaginons quatre questions binaires sur des habitudes d'étude :
+
+| Étudiant | Révision régulière | Lectures préparées | Demande d'aide | Étude de dernière minute |
+|---|---:|---:|---:|---:|
+| A | Oui | Oui | Oui | Non |
+| B | Non | Non | Non | Oui |
+| C | Oui | Oui | Non | Non |
+| D | Non | Oui | Oui | Oui |
+
+Chaque ligne constitue un **profil de réponse**. La LCA cherche à représenter la distribution de ces profils à l'aide d'un petit nombre de classes latentes.
+
+Le nombre de lignes correspond donc au nombre d'unités statistiques et le nombre d'indicateurs correspond au nombre de variables utilisées pour définir les classes.
+
+![Panneau de simulation et tableau de données brutes dans l'onglet Données de LatentClass.](images/chap3-onglet-donnees.png){#fig-donnees-brutes fig-align="center" width="95%"}
+
+Cette organisation paraît banale, mais elle rappelle une distinction fondamentale : **les classes ne sont pas une colonne déjà présente dans les données**. Si une variable indique déjà le programme d'étude, le diagnostic, le type d'établissement ou une autre catégorie connue, cette variable n'est pas latente. Elle peut éventuellement être utilisée comme information externe, mais elle ne constitue pas une classe latente simplement parce qu'elle divise l'échantillon en groupes.
+
+## Les indicateurs définissent ce que les classes peuvent devenir
+
+Les classes estimées sont entièrement dépendantes des indicateurs fournis au modèle.
+
+Si une analyse utilise uniquement des questions portant sur des habitudes d'étude, les classes représenteront des configurations d'habitudes d'étude. Elles ne deviendront pas automatiquement des profils généraux de personnalité, de motivation ou de réussite.
+
+Cette idée est essentielle parce que la tentation d'interpréter les classes au-delà des variables mesurées est forte. Une classe présentant une forte probabilité de révision régulière et de préparation des lectures peut raisonnablement être décrite comme un profil d'étude régulière. La qualifier de « groupe très motivé » demanderait davantage de prudence si aucune mesure de motivation n'a été utilisée.
+
+Le choix des indicateurs est donc à la fois une décision statistique et une décision substantielle. Avant l'analyse, il faut pouvoir répondre à la question suivante : **pourquoi ces variables devraient-elles, ensemble, permettre de distinguer des profils pertinents pour la question de recherche?**
+
+## Des indicateurs catégoriels
+
+La LCA classique utilisée dans ce manuel porte sur des indicateurs catégoriels. Ils peuvent être binaires ou comporter plusieurs catégories.
+
+Un indicateur binaire peut représenter, par exemple :
+
+- oui / non;
+- présent / absent;
+- réussi / échoué;
+- utilisé / non utilisé.
+
+Un indicateur à plusieurs catégories peut représenter une fréquence comme « jamais », « parfois », « souvent » ou une réponse nominale comportant plusieurs possibilités.
+
+Le modèle n'exige pas que tous les indicateurs possèdent le même nombre de catégories. On peut donc analyser conjointement des variables binaires et des variables ayant trois, quatre ou davantage de modalités, à condition que leur codage soit cohérent et que les catégories soient suffisamment représentées.
+
+## Les codes numériques ne sont pas nécessairement des quantités
+
+Les catégories sont souvent enregistrées sous forme de nombres. Une variable peut, par exemple, utiliser les codes 1, 2 et 3 pour représenter « jamais », « parfois » et « souvent ».
+
+Ces nombres servent alors d'**étiquettes de catégories**. Rien n'oblige le modèle à considérer que la distance entre 1 et 2 est identique à la distance entre 2 et 3. Une LCA catégorielle estime les probabilités des différentes catégories.
+
+Cette propriété distingue la LCA d'une analyse qui traiterait directement les codes 1, 2 et 3 comme des valeurs quantitatives et calculerait une moyenne.
+
+::: {.callout-important title="Catégorie n'est pas quantité"}
+Le fait qu'une modalité soit codée 1, 2 ou 3 ne transforme pas automatiquement l'indicateur en variable continue. Dans une LCA catégorielle, l'information pertinente est la **catégorie de réponse** et sa probabilité dans chacune des classes.
+:::
+
+## Faut-il catégoriser une variable continue?
+
+Une variable continue peut techniquement être transformée en catégories, mais cette opération ne doit pas être effectuée uniquement pour rendre la variable compatible avec une LCA.
+
+Transformer un score continu en « faible », « moyen » et « élevé » fait disparaître une partie de l'information originale. Deux personnes très proches de part et d'autre d'un seuil deviennent artificiellement différentes, alors que deux personnes très éloignées à l'intérieur d'une même catégorie deviennent artificiellement identiques sur cet indicateur.
+
+Une catégorisation peut être justifiée lorsque les catégories ont un sens substantiel ou institutionnel clair. Elle est beaucoup plus discutable lorsqu'elle repose uniquement sur des seuils arbitraires créés après avoir observé les données.
+
+Le choix de la LCA doit donc être cohérent avec la nature des indicateurs. Lorsque les variables sont fondamentalement continues, d'autres modèles de mélange peuvent être plus appropriés.
+
+## Combien d'indicateurs faut-il?
+
+Il n'existe pas un nombre universel d'indicateurs garantissant une bonne LCA. Le nombre nécessaire dépend notamment du nombre de catégories, du nombre de classes envisagé, de la séparation entre les profils et de la taille de l'échantillon.
+
+Avec très peu d'indicateurs, le nombre de profils de réponse possibles est limité et le modèle dispose de peu d'information pour distinguer plusieurs classes. À l'inverse, ajouter de nombreux indicateurs faiblement pertinents ne garantit pas une meilleure solution. Ils peuvent accroître la complexité sans améliorer clairement la distinction entre les classes.
+
+Les indicateurs devraient surtout fournir une information complémentaire sur le phénomène étudié. Plusieurs questions presque identiques peuvent créer des dépendances locales parce qu'elles partagent davantage qu'une simple appartenance à la même classe.
+
+Il faut donc rechercher un ensemble suffisamment riche pour distinguer les profils, mais conceptuellement cohérent et sans redondance excessive.
+
+## Les catégories rares
+
+Une catégorie observée chez très peu de personnes peut poser problème.
+
+Supposons qu'un indicateur comporte quatre modalités, mais que la quatrième ne soit choisie que par deux personnes sur un échantillon de 500. L'estimation d'une probabilité conditionnelle propre à cette catégorie dans plusieurs classes peut devenir instable.
+
+Il ne faut pas fusionner automatiquement toutes les catégories peu fréquentes. Une catégorie rare peut être substantiellement importante. Toutefois, avant l'analyse, il est utile d'examiner les fréquences et de se demander si le niveau de détail du codage est soutenu par les données.
+
+Si des catégories doivent être regroupées, la décision devrait avoir une justification substantielle. On évite ainsi de modifier le codage uniquement pour obtenir une solution statistiquement plus commode.
+
+## La taille de l'échantillon
+
+La question « combien d'observations faut-il pour une LCA? » n'a pas de réponse unique.
+
+La difficulté dépend de la complexité du modèle. Un modèle comportant plusieurs classes, de nombreux indicateurs et plusieurs catégories estime beaucoup plus de paramètres qu'un modèle simple à deux classes fondé sur quelques indicateurs binaires.
+
+La séparation entre les classes joue également un rôle. Si deux classes possèdent des probabilités conditionnelles très différentes, elles peuvent être relativement faciles à distinguer. Si leurs profils sont presque identiques, un échantillon beaucoup plus important peut être nécessaire pour obtenir une solution stable.
+
+La présence de petites classes augmente encore la difficulté. Une classe représentant 5 % de la population ne fournit qu'environ 25 observations dans un échantillon de 500, en moyenne. Même si l'estimation n'est pas fondée sur une attribution rigide de ces 25 personnes, l'information disponible sur cette composante demeure limitée.
+
+Il est donc préférable de penser la taille d'échantillon en fonction de la **complexité et de la difficulté du problème**, plutôt que d'appliquer une règle universelle.
+
+## Les profils de réponse possibles
+
+Avec $J$ indicateurs binaires, le nombre de profils de réponse théoriquement possibles est
+
+$$
+2^J.
+$$
+
+Avec quatre indicateurs binaires, il existe donc
+
+$$
+2^4=16
+$$
+
+profils possibles.
+
+Si les indicateurs ont respectivement $R_1,R_2,\ldots,R_J$ catégories, le nombre de profils possibles devient
+
+$$
+\prod_{j=1}^{J}R_j.
+$$
+
+Ce nombre peut augmenter très rapidement.
+
+Par exemple, six indicateurs comportant chacun trois catégories produisent
+
+$$
+3^6=729
+$$
+
+profils théoriquement possibles.
+
+Dans un échantillon de 500 personnes, plusieurs de ces profils peuvent alors ne jamais être observés. Cela n'empêche pas nécessairement l'estimation d'un modèle, mais cela montre pourquoi le nombre d'indicateurs, le nombre de catégories et la taille de l'échantillon doivent être considérés conjointement.
+
+## Indicateurs et covariables : deux rôles différents
+
+Une distinction importante doit être faite entre les **indicateurs** et les **covariables**.
+
+Les indicateurs sont les variables utilisées pour former et définir les classes. Leurs distributions conditionnelles constituent directement les profils latents.
+
+Les covariables, dans l'approche utilisée ici, jouent un autre rôle. Elles servent à étudier des caractéristiques associées aux classes **après l'estimation de la structure latente**. Une variable comme l'âge, une caractéristique sociodémographique ou un score externe peut ainsi être liée à l'appartenance aux classes sans avoir servi à construire celles-ci.
+
+Cette distinction répond à deux questions différentes :
+
+**Indicateurs :** quelles configurations de réponses définissent les classes?
+
+**Covariables :** quelles caractéristiques externes sont associées à ces classes?
+
+Mélanger ces deux rôles change la signification du modèle. Une variable utilisée comme indicateur participe à la définition des classes; une variable utilisée ensuite comme covariable ne joue pas ce rôle.
+
+::: {.callout-note title="Dans LatentClass"}
+Lors de l'analyse, LatentClass permet de sélectionner les variables catégorielles qui servent d'**indicateurs LCA** et, séparément, les variables qui seront traitées comme **covariables**. Cette distinction n'est pas seulement une organisation de l'interface : elle correspond à deux fonctions statistiques différentes.
+:::
+
+## Les données manquantes
+
+Les données manquantes sont fréquentes dans les questionnaires et les enquêtes. Une personne peut répondre à trois indicateurs et laisser le quatrième sans réponse.
+
+Il faut d'abord distinguer une donnée réellement manquante d'une catégorie substantielle comme « ne s'applique pas » ou « refuse de répondre ». Selon le contexte, ces réponses peuvent avoir un sens propre ou être traitées comme des valeurs manquantes. Cette décision doit être faite consciemment avant l'analyse.
+
+Les données manquantes réduisent l'information disponible sur certains profils individuels. Une personne ayant répondu à seulement une partie des indicateurs peut fournir moins d'information pour distinguer les classes qu'une personne ayant un profil complet.
+
+Le traitement statistique précis des valeurs manquantes dépend du modèle et du logiciel utilisés. Il faut donc éviter une affirmation générale comme « la LCA règle automatiquement le problème des données manquantes ». La qualité de l'inférence dépend notamment du mécanisme de non-réponse et de la façon dont le logiciel traite les observations incomplètes.
+
+Dans la simulation de LatentClass, il est possible d'introduire un pourcentage de valeurs manquantes. Cette fonction est particulièrement utile pédagogiquement : elle permet d'observer comment la diminution de l'information disponible peut affecter la récupération des classes et l'incertitude de classification.
+
+## Pourquoi simuler des données?
+
+La simulation occupe une place particulière dans l'apprentissage des modèles latents.
+
+Avec des données réelles, nous observons les indicateurs, mais nous ne connaissons jamais directement les classes latentes. Si un modèle à trois classes est retenu, nous pouvons examiner son ajustement, ses profils et sa stabilité, mais nous ne pouvons pas ouvrir une colonne cachée contenant la « vraie classe » de chaque personne.
+
+Dans une simulation, la situation est différente. Nous décidons d'abord de la structure de la population : nombre de classes, proportions des classes et probabilités conditionnelles. Nous générons ensuite des observations selon ce modèle.
+
+La classe utilisée pour générer chaque observation est donc connue.
+
+![Proportions de classes et probabilités conditionnelles génératrices, telles qu'affichées dans l'onglet Infos de simulation de LatentClass.](images/chap3-infos-simulation.png){#fig-infos-simulation fig-align="center" width="80%"}
+
+Cette connaissance crée un laboratoire idéal. Nous pouvons ajuster une LCA aux données simulées comme si les classes étaient inconnues, puis comparer ce que le modèle estime à ce qui avait réellement été utilisé pour produire les données.
+
+## La logique d'une simulation de LCA
+
+Une simulation peut être comprise comme une inversion du processus d'estimation.
+
+Lors de l'estimation, nous observons les réponses et cherchons les paramètres qui pourraient les avoir produites.
+
+Lors de la simulation, nous fixons d'abord les paramètres, puis nous produisons les réponses.
+
+```{dot}
+//| label: fig-simulation-vs-estimation
+//| fig-cap: "La simulation inverse le sens habituel de l'estimation."
+//| fig-align: center
+//| echo: false
+
+digraph {
+  graph [
+    layout = dot,
+    rankdir = LR,
+    nodesep = 0.6,
+    ranksep = 0.9,
+    fontname = "Arial",
+    splines = false
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 15,
+    margin = "0.2,0.14"
+  ]
+
+  edge [
+    arrowsize = 1.0,
+    penwidth = 1.4
+  ]
+
+  E1 [label = "Données observées", style="rounded,filled", fillcolor="#D9EDF7"]
+  E2 [label = "Paramètres estimés", style="rounded,filled", fillcolor="#D9EDF7"]
+  E1 -> E2 [label = "  Estimation", fontname="Arial", fontsize=13]
+
+  S1 [label = "Paramètres fixés", style="rounded,filled", fillcolor="#D6E9C6"]
+  S2 [label = "Données générées", style="rounded,filled", fillcolor="#D6E9C6"]
+  S1 -> S2 [label = "  Simulation", fontname="Arial", fontsize=13]
+
+  { rank = same; E1; S1 }
+  { rank = same; E2; S2 }
+}
+```
+
+Le processus conceptuel peut être résumé ainsi.
+
+On choisit d'abord une classe selon les probabilités de classes. Si, par exemple,
+
+$$
+P(C=1)=0.50,\qquad
+P(C=2)=0.30,\qquad
+P(C=3)=0.20,
+$$
+
+environ la moitié des observations seront générées à partir de la première classe, 30 % à partir de la deuxième et 20 % à partir de la troisième.
+
+Une fois la classe choisie, les réponses sont générées à partir des probabilités conditionnelles propres à cette classe.
+
+Si une observation appartient à la classe 1 et que
+
+$$
+P(Y_1=1\mid C=1)=0.90,
+$$
+
+elle a 90 % de chances d'obtenir la réponse 1 sur cet indicateur. Une autre observation de la même classe peut tout de même obtenir la réponse 0. Les classes déterminent des **probabilités**, et non des profils rigides.
+
+C'est précisément pour cette raison que deux personnes appartenant à la même classe génératrice peuvent avoir des réponses différentes.
+
+## Une classe n'est pas un patron de réponses fixe
+
+Ce point mérite une attention particulière.
+
+Imaginons une classe caractérisée par les probabilités suivantes sur quatre indicateurs binaires :
+
+$$
+(0.90,\ 0.85,\ 0.80,\ 0.15).
+$$
+
+Cela ne signifie pas que toutes les personnes de cette classe auront le profil
+
+$$
+(1,1,1,0).
+$$
+
+Ce profil sera fréquent, mais d'autres profils seront également produits. Une personne peut répondre 0 au premier indicateur malgré une probabilité de 0.90 de répondre 1. Une autre peut répondre 1 au quatrième malgré une probabilité de seulement 0.15.
+
+Les classes se chevauchent donc naturellement dans l'espace des réponses. Plus leurs probabilités conditionnelles sont semblables, plus ce chevauchement sera important et plus la classification individuelle sera difficile.
+
+La simulation permet de voir concrètement pourquoi une LCA est probabiliste et pourquoi une classification parfaite n'est pas toujours possible, même lorsque le modèle générateur est exactement connu.
+
+## Trois notions qu'il faut déjà séparer
+
+La simulation permet d'introduire une distinction qui accompagnera tout le manuel.
+
+### La classe génératrice
+
+Dans une simulation, il s'agit de la classe réellement utilisée pour générer une observation. Elle est connue uniquement parce que nous avons construit nous-mêmes les données.
+
+### La classe latente estimée
+
+Il s'agit d'une composante du modèle ajusté aux réponses observées. Le modèle doit reconstruire la structure sans utiliser directement l'information sur les classes génératrices.
+
+### La classe modale
+
+Après estimation, chaque observation possède des probabilités postérieures d'appartenance aux différentes classes. La classe modale est celle qui possède la probabilité postérieure la plus élevée.
+
+Ces trois notions peuvent coïncider, mais elles ne sont pas identiques.
+
+Une observation générée dans la classe 2 peut présenter, par hasard, un profil davantage compatible avec la classe 1 et être classifiée modalement dans celle-ci. Cela ne signifie pas nécessairement que l'estimation a échoué. Une certaine erreur de classification peut être inévitable lorsque les distributions des classes se chevauchent.
+
+## Le problème des étiquettes de classes
+
+Supposons que nous simulions trois classes appelées 1, 2 et 3. Après estimation, le logiciel trouve trois profils pratiquement identiques aux profils générateurs, mais les appelle 2, 3 et 1.
+
+Une comparaison naïve des numéros ferait croire que la classification est très mauvaise.
+
+En réalité, les numéros des classes n'ont aucune signification intrinsèque. Le modèle peut permuter les étiquettes sans changer sa vraisemblance ni son interprétation statistique. C'est le phénomène de **label switching** présenté au chapitre précédent.
+
+Pour comparer une solution estimée à une structure simulée, il faut donc d'abord faire correspondre les classes selon leurs profils, et non selon leurs numéros.
+
+::: {.callout-important title="Simulation et vérité connue"}
+La simulation permet de connaître les classes génératrices, mais elle ne donne pas une signification particulière aux numéros 1, 2, 3, etc. Une récupération correcte des classes doit être évaluée après avoir tenu compte d'une éventuelle permutation des étiquettes.
+:::
+
+## Que signifie « récupérer » les classes?
+
+Dire qu'une LCA « retrouve les vraies classes » peut cacher plusieurs questions différentes.
+
+Le modèle peut d'abord retrouver le **bon nombre de classes**. Des données générées à partir de trois classes peuvent conduire les critères de sélection à favoriser une solution à trois classes.
+
+Il peut ensuite retrouver les **profils des classes**. Les probabilités conditionnelles estimées peuvent être proches des probabilités ayant servi à générer les données.
+
+Il peut également retrouver les **proportions des classes**. Une classe génératrice représentant 30 % de la population peut être estimée à environ 30 %.
+
+Enfin, il peut correctement **classifier les observations individuelles**.
+
+Ces quatre formes de récupération ne sont pas équivalentes. Un modèle peut très bien reconstruire les profils et les proportions de la population tout en commettant des erreurs de classification pour certaines personnes. Si deux classes se chevauchent, cette situation est parfaitement plausible.
+
+Nous reviendrons en détail sur ces distinctions dans le chapitre consacré à la simulation et à la récupération des classes.
+
+## La simulation dans LatentClass
+
+LatentClass permet de générer directement des données adaptées à l'apprentissage de la LCA. L'utilisateur peut notamment choisir la taille de l'échantillon, le nombre d'indicateurs, le nombre de catégories, le nombre de classes, le nombre de covariables et la proportion de données manquantes.
+
+L'application génère ensuite une structure latente comprenant des proportions de classes et des probabilités conditionnelles de réponse. Puisque la classe génératrice de chaque observation est conservée, elle pourra être utilisée plus tard pour comparer la structure connue à la solution estimée.
+
+Cette possibilité est particulièrement utile pour apprendre à distinguer deux situations :
+
+- avec des **données simulées**, une structure génératrice existe et nous la connaissons;
+- avec des **données réelles**, la structure latente demeure une construction estimée et aucune colonne cachée ne peut confirmer directement que les classes sont « vraies ».
+
+LatentClass propose également plusieurs jeux de données d'exemple, tirées notamment du package R `poLCA` [@linzer2011], et permet d'importer des fichiers externes. La simulation n'est donc pas la seule façon d'utiliser l'application; elle constitue surtout un environnement contrôlé pour comprendre ce que fait le modèle.
+
+![Le panneau « Paramètres » de l'onglet Données : source des données et réglages de simulation (voir @fig-donnees-brutes pour la vue complète avec le tableau).](images/chap3-onglet-donnees.png){#fig-onglet-donnees fig-align="center" width="95%"}
+
+## Préparer un fichier importé
+
+Avant d'importer des données pour une LCA, quelques vérifications simples évitent de nombreux problèmes d'interprétation.
+
+Chaque ligne doit correspondre à l'unité statistique pertinente. Les indicateurs destinés à définir les classes doivent être clairement identifiés et leurs catégories doivent être codées de manière cohérente.
+
+Il faut également examiner les fréquences des catégories, repérer les valeurs impossibles ou les codes spéciaux, et distinguer les véritables valeurs manquantes des catégories ayant un sens substantiel.
+
+Les variables qui ne doivent pas définir les classes ne devraient pas être sélectionnées comme indicateurs simplement parce qu'elles sont présentes dans le fichier. Une variable d'identification, par exemple, n'a aucune raison d'entrer dans le modèle. Une covariable destinée à une analyse ultérieure doit également être distinguée des indicateurs.
+
+Enfin, les catégories doivent être interprétables. Un fichier contenant seulement des codes 1, 2, 3 et 4 sans documentation sur leur signification peut être statistiquement analysable tout en étant substantiellement impossible à interpréter correctement.
+
+## Un contrôle préalable utile
+
+Avant d'ajuster le premier modèle, il est utile de pouvoir répondre clairement aux questions suivantes :
+
+1. Quelle est l'unité statistique représentée par chaque ligne?
+2. Quels indicateurs doivent définir les classes, et pourquoi?
+3. Quelles sont les catégories possibles de chaque indicateur?
+4. Certaines catégories sont-elles extrêmement rares?
+5. Comment les valeurs manquantes sont-elles codées?
+6. Certaines variables doivent-elles plutôt être traitées comme covariables?
+7. Le nombre d'indicateurs et la taille de l'échantillon semblent-ils raisonnables pour la complexité envisagée?
+8. L'interprétation future des classes pourra-t-elle rester directement liée aux variables réellement mesurées?
+
+Cette vérification n'est pas une formalité. Elle détermine en grande partie la signification que pourra avoir la solution.
+
+## Un premier parcours dans LatentClass
+
+Pour une première exploration pédagogique, la simulation constitue généralement le point de départ le plus instructif.
+
+Une stratégie simple consiste à générer un échantillon de taille modérée avec quelques indicateurs catégoriels et un petit nombre de classes. Il est préférable, au début, de ne pas introduire simultanément beaucoup de données manquantes et de covariables. L'objectif est d'abord de comprendre la relation entre la structure génératrice et les réponses observées.
+
+Après la simulation, examinez les données sans commencer immédiatement par l'analyse. Observez les catégories, les profils et l'information disponible sur la simulation. Gardez en tête que la classe génératrice est connue de l'application, mais qu'elle ne sera pas utilisée comme indicateur pour estimer la LCA.
+
+Lorsque nous ajusterons ensuite plusieurs modèles, nous pourrons poser une question beaucoup plus intéressante que « le logiciel a-t-il produit trois classes? » : **à partir des seules réponses observées, dans quelle mesure le modèle parvient-il à reconstruire la structure qui a réellement généré les données?**
+
+Cette question constituera un fil conducteur pour les chapitres suivants.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+Un fichier contient une variable « diagnostic clinique » déjà posée par un professionnel. Peut-on l'utiliser comme indicateur pour définir des classes latentes en LCA?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Techniquement, on pourrait l'inclure comme indicateur catégoriel, mais cela reviendrait à faire dériver les classes en partie d'une catégorie déjà connue et fixée à l'avance — ce qui va à l'encontre de l'objectif de découvrir une structure non observée. Une telle variable est généralement plus appropriée comme covariable, pour étudier son association avec des classes définies par d'autres indicateurs.
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+Un indicateur comporte les catégories codées 1 = « jamais », 2 = « parfois », 3 = « souvent ». Peut-on calculer la moyenne de cette variable et l'utiliser directement dans l'interprétation d'une classe?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Ces codes sont des étiquettes de catégories, pas des quantités. La LCA catégorielle estime des probabilités pour chaque catégorie; calculer une moyenne suppose une distance égale entre les catégories, ce que le modèle ne suppose pas.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Dans une simulation LatentClass, le modèle estimé numérote une classe « classe 2 », alors que dans les données simulées, la classe génératrice correspondante était numérotée « classe 1 ». Est-ce une erreur de récupération?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Pas nécessairement. C'est potentiellement un simple cas de label switching : il faut comparer les classes selon leurs profils de probabilités, pas selon leurs numéros, avant de conclure à un problème de récupération.
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Une catégorie n'est choisie que par 2 personnes sur 500 pour un indicateur donné. Faut-il automatiquement la fusionner avec une autre catégorie?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Pas automatiquement. La rareté d'une catégorie peut rendre l'estimation instable, mais une catégorie rare peut aussi être substantiellement importante. La décision de fusionner doit reposer sur une justification substantielle, pas uniquement sur la commodité statistique.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Quelle est la différence pratique, dans LatentClass, entre sélectionner une variable comme indicateur ou comme covariable?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Un indicateur participe directement à la définition des classes : ses probabilités conditionnelles de réponse font partie du modèle estimé. Une covariable est utilisée après l'estimation pour étudier son association avec l'appartenance aux classes déjà définies par les indicateurs — elle ne contribue pas à définir ces classes.
+:::
+:::
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Utiliser une variable de groupement déjà connue (diagnostic, programme) comme indicateur LCA | Cela fait dériver les classes en partie d'une catégorie déjà fixée à l'avance, contrairement à l'objectif de découvrir une structure non observée | Réserver ces variables au rôle de covariable, pour étudier leur association avec des classes définies par d'autres indicateurs |
+| Traiter des codes catégoriels (1, 2, 3) comme des quantités continues et en calculer une moyenne | La LCA catégorielle estime des probabilités par catégorie; une moyenne suppose une distance égale entre catégories que le modèle ne suppose pas | Interpréter chaque code comme une étiquette de catégorie, jamais comme une valeur numérique |
+| Fusionner automatiquement des catégories rares uniquement pour simplifier l'estimation | Une catégorie rare peut être substantiellement importante; la fusionner sans justification déforme la question de recherche | Examiner les fréquences, puis fusionner seulement si une justification substantielle existe |
+| Comparer directement les numéros de classes simulées et estimées | Le label switching rend les numéros arbitraires; une comparaison naïve peut faire croire à une mauvaise récupération alors que les profils correspondent bien | Faire correspondre les classes selon leurs profils de probabilités avant toute comparaison |
+| Confondre indicateurs et covariables lors de la sélection des variables dans LatentClass | Un indicateur définit les classes; une covariable les explique après coup — inverser les rôles change la signification du modèle | Se demander, pour chaque variable : sert-elle à définir les classes, ou à les expliquer? |
+
+## Ce qu'il faut retenir
+
+La préparation d'une LCA commence bien avant l'estimation. Les indicateurs doivent être catégoriels, interprétables et substantiellement liés au phénomène que les classes sont censées représenter. Leur codage, la fréquence de leurs catégories, leur redondance éventuelle et la quantité d'information disponible influencent directement la qualité du modèle.
+
+Les indicateurs et les covariables jouent des rôles différents. Les premiers définissent les classes; les secondes peuvent servir à étudier ultérieurement des caractéristiques associées aux classes.
+
+La simulation offre un avantage pédagogique exceptionnel : elle rend connue une structure qui, dans les données réelles, demeure latente. Elle permet ainsi de distinguer la classe génératrice, la classe latente estimée et la classification modale, tout en montrant pourquoi ces trois notions ne coïncident pas nécessairement.
+
+Elle révèle également une propriété essentielle de la LCA : une classe est une **distribution probabiliste de réponses**, et non un patron rigide. Même lorsque le modèle générateur est parfaitement connu, les profils des classes peuvent se chevaucher et certaines observations demeurer difficiles à classifier.
+
+Le prochain chapitre examinera comment le modèle est effectivement estimé à partir des données observées. Nous aborderons la vraisemblance, la convergence, les maxima locaux, les départs aléatoires, l'identification et les degrés de liberté.

@@ -1,0 +1,85 @@
+project:
+  type: book
+  output-dir: _book
+
+lang: fr
+
+book:
+  title: "Analyse de classes latentes"
+  subtitle: "Manuel de l'application LatentClass"
+  author: "Daniel Coulombe"
+  date: "2026"
+  downloads: [pdf, epub]
+#  cover-image: cover.png
+  chapters:
+    - index.qmd
+    - chap1-decouvrir.qmd
+    - chap2-modele.qmd
+    - chap3-donnees.qmd
+    - chap4-estimation.qmd
+    - chap5-selection.qmd
+    - chap6-interpretation.qmd
+    - chap7-classification.qmd
+    - chap8-independance-locale.qmd
+    - chap9-covariables.qmd
+    - chap10-simulation.qmd
+    - chap11-analyse-complete.qmd
+    - glossaire.qmd
+    - references.qmd
+
+format:
+  html:
+    theme: default
+    toc: true
+    toc-depth: 3
+    toc-title: "Contenu"
+    number-sections: true
+    number-depth: 3
+    code-fold: true
+    code-summary: "📋 Voir le code"
+    fig-align: center
+    fig-width: 7
+    fig-height: 5
+    highlight-style: github
+    lang: fr
+    link-external-newwindow: true
+  pdf:
+    lang: fr
+    documentclass: scrbook
+    papersize: letter
+    include-before-body: cover.tex
+    include-in-header:
+      text: |
+        \usepackage{eso-pic}
+    geometry:
+      - top=25mm
+      - bottom=25mm
+      - left=28mm
+      - right=28mm
+    toc: true
+    number-sections: true
+    colorlinks: true
+    fig-align: center
+  epub:
+    toc: true
+    number-sections: true
+    cover-image: cover.png
+    fig-align: center
+    fig-width: 5
+    fig-height: 3.5
+
+bibliography: references.bib
+biblio-style: apa
+csl: https://www.zotero.org/styles/apa
+
+execute:
+  echo: true
+  warning: false
+  message: false
+  freeze: auto
+  cache: false 
+
+knitr:
+  opts_chunk:
+    comment: ""
+    collapse: false

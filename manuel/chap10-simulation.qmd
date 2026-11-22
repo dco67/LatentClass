@@ -1,0 +1,746 @@
+# Apprendre avec une simulation : connaît-on vraiment les classes?
+
+Dans une analyse réelle, les classes latentes portent bien leur nom : elles ne sont pas observées. Nous pouvons estimer leur nombre, leurs proportions, leurs profils et les probabilités d'appartenance, mais aucune colonne cachée dans le fichier ne nous permet de vérifier directement si chaque personne possède une « vraie classe ».
+
+La simulation change radicalement cette situation. Puisque nous construisons nous-mêmes le mécanisme qui produit les données, nous connaissons la structure génératrice : le nombre de classes, leurs proportions, leurs probabilités conditionnelles et la classe utilisée pour générer chaque observation.
+
+Nous pouvons alors poser une question impossible avec des données réelles :
+
+> Si la vérité génératrice est connue, dans quelle mesure une LCA parvient-elle à la reconstruire à partir des seules réponses observées?
+
+Cette expérience est extrêmement instructive. Elle montre que « retrouver les classes » peut signifier plusieurs choses différentes et qu'une solution peut être excellente à certains niveaux tout en restant imparfaite à d'autres.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir distinguer clairement classe génératrice, classe latente estimée et classe modale; expliquer le label switching; évaluer séparément la récupération du nombre de classes, des proportions, des profils et des appartenances individuelles; et comprendre pourquoi une classification imparfaite peut coexister avec une excellente récupération de la structure de population.
+:::
+
+## Une expérience où la vérité est connue
+
+Supposons que nous décidions de générer une population comportant trois classes.
+
+Nous fixons leurs proportions :
+
+$$
+P(C=1)=0.50,\qquad
+P(C=2)=0.30,\qquad
+P(C=3)=0.20.
+$$
+
+Nous choisissons ensuite, pour chaque classe, les probabilités conditionnelles de réponse à quatre indicateurs binaires.
+
+Par exemple :
+
+| Indicateur | Classe 1 | Classe 2 | Classe 3 |
+|---|---:|---:|---:|
+| $Y_1=1$ | 0.90 | 0.20 | 0.55 |
+| $Y_2=1$ | 0.85 | 0.15 | 0.40 |
+| $Y_3=1$ | 0.80 | 0.30 | 0.25 |
+| $Y_4=1$ | 0.10 | 0.85 | 0.60 |
+
+Ces nombres constituent la **structure génératrice**.
+
+Pour chaque observation, la simulation choisit d'abord une classe selon les proportions fixées. Elle génère ensuite les réponses selon les probabilités conditionnelles de cette classe.
+
+À la fin, nous disposons à la fois :
+
+- des réponses que nous donnerions normalement à une LCA;
+- de la classe génératrice, connue uniquement parce que nous avons simulé les données.
+
+Nous pouvons alors cacher temporairement cette dernière information, ajuster la LCA, puis comparer l'estimation à la vérité génératrice.
+
+![Distribution des classes réelles pour la simulation utilisée dans ce manuel : trois classes génératrices, dont une nettement plus petite (13,2 %) que les deux autres.](images/chap10-classes-reelles.png){#fig-classes-reelles fig-align="center" width="80%"}
+
+Cette classe génératrice minoritaire mérite d'être gardée en tête pour la suite du chapitre : une petite classe génératrice est, comme nous le verrons, plus difficile à récupérer distinctement dans un échantillon particulier.
+
+## Trois classes différentes dans une même simulation
+
+La simulation oblige à distinguer trois notions.
+
+### La classe génératrice
+
+C'est la classe effectivement utilisée pour générer une observation.
+
+Si l'observation $i$ a été générée selon les probabilités conditionnelles de la classe 2, sa classe génératrice est
+
+$$
+C_i^{(G)}=2.
+$$
+
+Cette information est une vérité connue du mécanisme de simulation.
+
+### La classe latente estimée
+
+Lorsque nous ajustons la LCA, le modèle ne reçoit pas nécessairement la classe génératrice comme information de définition des classes. Il doit reconstruire la structure à partir des indicateurs.
+
+Les classes qu'il estime sont donc des composantes statistiques déterminées par les réponses observées.
+
+### La classe modale
+
+Après estimation, l'observation possède des probabilités postérieures pour les classes estimées.
+
+Si celles-ci sont
+
+$$
+(0.18,\ 0.76,\ 0.06),
+$$
+
+la classe modale est la deuxième classe estimée.
+
+Ces trois notions peuvent coïncider. Mais elles ne sont jamais synonymes.
+
+::: {.callout-important title="La distinction centrale du chapitre"}
+**Classe génératrice ≠ classe latente estimée ≠ classe modale.**
+
+La première appartient au mécanisme de simulation, la deuxième au modèle estimé et la troisième à une règle de classification appliquée aux probabilités postérieures.
+:::
+
+## Pourquoi la classe génératrice n'impose-t-elle pas les réponses?
+
+Une classe génératrice ne détermine pas un patron rigide.
+
+Si
+
+$$
+P(Y_1=1\mid C=1)=0.90,
+$$
+
+une observation générée dans la classe 1 peut tout de même produire
+
+$$
+Y_1=0
+$$
+
+avec une probabilité de 0.10.
+
+Sur plusieurs indicateurs, ces fluctuations peuvent s'accumuler.
+
+Une personne générée dans la classe 1 peut donc produire un profil qui ressemble davantage, par hasard, au profil habituel de la classe 2.
+
+Même si le modèle estimé reproduisait **exactement** les paramètres générateurs, cette observation pourrait avoir une probabilité postérieure plus élevée pour la classe 2 et y être classifiée modalement.
+
+Une erreur de classification individuelle n'est donc pas nécessairement une erreur d'estimation.
+
+## La vérité génératrice est probabiliste
+
+Cette idée est peut-être l'une des plus importantes de tout le manuel.
+
+Supposons qu'une classe soit définie par
+
+$$
+(0.90,\ 0.85,\ 0.80,\ 0.10).
+$$
+
+Il serait incorrect de traduire cette classe par le profil déterministe
+
+$$
+(1,1,1,0).
+$$
+
+Ce profil est très compatible avec la classe, mais il n'est qu'un des profils qu'elle peut produire.
+
+La « vérité » de la simulation n'est donc pas une liste de personnes possédant des caractéristiques fixes. C'est un **mécanisme probabiliste**.
+
+Cela explique pourquoi la récupération d'une structure de population et la récupération de l'appartenance individuelle sont deux problèmes distincts.
+
+## Que signifie « retrouver les vraies classes »?
+
+Cette expression semble simple, mais elle peut désigner au moins quatre réussites différentes.
+
+Le modèle peut retrouver :
+
+1. le **nombre de classes**;
+2. les **proportions des classes**;
+3. les **profils de probabilités conditionnelles**;
+4. les **appartenances individuelles**.
+
+Ces quatre formes de récupération doivent être évaluées séparément.
+
+Un modèle peut réussir les trois premières et commettre néanmoins des erreurs sur la quatrième.
+
+## Récupérer le nombre de classes
+
+Supposons que les données aient été générées à partir de trois classes.
+
+Nous ajustons ensuite des modèles à une, deux, trois, quatre et cinq classes.
+
+Si les critères de sélection et l'examen substantiel conduisent à retenir trois classes, le modèle a correctement récupéré le **nombre de classes génératrices** dans cet échantillon.
+
+Mais cette réussite n'est pas garantie.
+
+Avec un petit échantillon, des classes peu séparées ou une très petite classe, les données peuvent ne pas contenir suffisamment d'information pour que les critères favorisent trois classes.
+
+À l'inverse, des fluctuations d'échantillonnage peuvent parfois faire paraître utile une classe supplémentaire.
+
+La simulation permet donc de constater que le choix de $K$ est un problème d'inférence soumis à l'incertitude, même lorsque la population simulée possède exactement $K$ classes.
+
+## Récupérer les proportions
+
+Supposons que les proportions génératrices soient
+
+$$
+(0.50,\ 0.30,\ 0.20).
+$$
+
+Une estimation pourrait produire
+
+$$
+(0.48,\ 0.32,\ 0.20).
+$$
+
+La récupération est excellente.
+
+Une autre simulation issue exactement du même modèle pourrait produire
+
+$$
+(0.54,\ 0.27,\ 0.19).
+$$
+
+Ces différences ne signifient pas nécessairement que l'estimation est mauvaise. Un échantillon fini ne contient pas exactement les proportions de la population à chaque réplication.
+
+Il faut distinguer :
+
+- les proportions fixées dans la population génératrice;
+- les proportions effectivement réalisées dans l'échantillon;
+- les proportions estimées par la LCA.
+
+Ces trois quantités peuvent différer légèrement même lorsque tout fonctionne correctement.
+
+## Récupérer les profils
+
+La récupération des profils consiste à comparer les probabilités conditionnelles estimées aux probabilités utilisées pour générer les données.
+
+Supposons que, pour la classe génératrice 1,
+
+$$
+P(Y_1=1\mid C=1)=0.90.
+$$
+
+Le modèle pourrait estimer
+
+$$
+\widehat{P}(Y_1=1\mid C=1)=0.87.
+$$
+
+On examine de la même façon les autres indicateurs et les autres classes.
+
+Une bonne récupération ne signifie pas que chaque probabilité estimée doit être identique à la valeur génératrice. Les paramètres sont estimés à partir d'un échantillon et comportent donc une erreur d'échantillonnage.
+
+La question est plutôt de savoir si la **forme générale des profils** et leurs principaux contrastes sont reconstruits.
+
+## Le problème immédiat : les numéros ne correspondent pas
+
+Supposons que les classes génératrices aient les profils suivants :
+
+- classe génératrice 1 : probabilités élevées sur $Y_1$, $Y_2$ et $Y_3$;
+- classe génératrice 2 : probabilités faibles sur ces indicateurs;
+- classe génératrice 3 : profil mixte.
+
+Après estimation, nous obtenons :
+
+- classe estimée 1 : profil mixte;
+- classe estimée 2 : probabilités élevées;
+- classe estimée 3 : probabilités faibles.
+
+Le modèle a peut-être récupéré presque parfaitement les trois profils.
+
+Mais les numéros sont permutés :
+
+$$
+G_1\leftrightarrow E_2,
+$$
+
+$$
+G_2\leftrightarrow E_3,
+$$
+
+$$
+G_3\leftrightarrow E_1.
+$$
+
+Une comparaison directe des numéros donnerait l'impression d'un échec spectaculaire.
+
+## Le label switching
+
+Cette permutation est appelée **label switching**.
+
+La vraisemblance du modèle ne change pas si l'on permute simultanément les étiquettes des classes et tous les paramètres qui leur correspondent.
+
+Un modèle comportant les classes A, B et C représente exactement la même distribution si le logiciel les appelle C, A et B.
+
+Les numéros 1, 2 et 3 n'ont donc aucune signification intrinsèque.
+
+Avant de comparer une solution estimée à une vérité génératrice, il faut établir une correspondance entre les classes selon leurs profils.
+
+::: {.callout-warning title="Ne jamais comparer naïvement les numéros"}
+Une classe génératrice 1 n'a aucune raison d'être appelée classe estimée 1. Avant toute mesure de récupération ou de classification, les étiquettes doivent être alignées.
+:::
+
+## Comment faire correspondre les classes?
+
+Conceptuellement, on cherche la permutation des classes estimées qui produit la meilleure correspondance avec les classes génératrices.
+
+Cette correspondance peut être fondée sur les profils de probabilités conditionnelles ou sur une mesure globale de concordance selon l'objectif de l'analyse.
+
+Avec trois classes, il n'existe que
+
+$$
+3!=6
+$$
+
+permutations possibles.
+
+Avec quatre classes,
+
+$$
+4!=24.
+$$
+
+Le nombre augmente rapidement, mais cette recherche est facilement automatisable pour les nombres de classes usuels.
+
+Une fois la meilleure permutation déterminée, on peut comparer les paramètres et les classifications dans un système d'étiquettes cohérent.
+
+## Dans LatentClass : la permutation est prise en compte
+
+Lorsque les données sont simulées et que le nombre de classes estimé correspond au nombre de classes génératrices, LatentClass peut comparer la classification estimée à la classe génératrice en tenant compte d'une permutation des étiquettes.
+
+Cette étape est essentielle.
+
+Sans elle, une solution statistiquement parfaite mais numérotée différemment pourrait apparaître comme une classification presque entièrement incorrecte.
+
+Le traitement du label switching ne modifie pas les données et n'améliore pas artificiellement l'estimation. Il reconnaît seulement l'arbitraire des numéros de classes.
+
+![Comparaison entre classes prédites et classes réelles après alignement des étiquettes, pour une simulation où le nombre de classes estimé (3) correspond au nombre de classes génératrices (3). L'exactitude globale peut alors être calculée directement.](images/chap10-alignement-etiquettes.png){#fig-alignement-etiquettes fig-align="center" width="70%"}
+
+Dans cet exemple, la classification correcte atteint 74,5 % après alignement — un résultat honorable, mais qui rappelle qu'une bonne récupération de la structure ne garantit pas une classification individuelle parfaite. Vous en verrez un autre exemple un peu plus loin dans ce chapitre, lorsque le nombre de classes estimé ne correspondra pas au nombre génératrice : la logique de correspondance reste la même, qu'il y ait ou non égalité des décomptes.
+
+## Récupérer les appartenances individuelles
+
+Une fois les étiquettes alignées, on peut comparer pour chaque observation :
+
+$$
+C_i^{(G)}
+$$
+
+et
+
+$$
+\hat C_i.
+$$
+
+Si elles correspondent, l'observation est correctement classifiée relativement à la classe génératrice.
+
+Sinon, elle est classifiée dans une autre classe.
+
+On peut calculer une proportion de concordance globale ou construire une matrice de classification.
+
+Mais cette comparaison doit être interprétée avec prudence, car elle mesure une propriété plus exigeante que la récupération des paramètres de population.
+
+## Un modèle parfait peut mal classifier certaines personnes
+
+Imaginons que nous connaissions exactement les vrais paramètres générateurs. Nous n'avons même plus besoin de les estimer.
+
+Pour une observation générée dans la classe 1, le profil produit conduit néanmoins aux probabilités postérieures
+
+$$
+(0.43,\ 0.52,\ 0.05).
+$$
+
+La règle modale attribue cette observation à la classe 2.
+
+Le modèle utilisé pour classifier est pourtant le **vrai modèle générateur**.
+
+La discordance vient du chevauchement entre les distributions des classes, pas d'une erreur d'estimation.
+
+Il existe donc une **erreur de classification irréductible** dès que les classes peuvent produire certains profils similaires.
+
+Cette observation change profondément la façon d'interpréter une « précision de classification » en simulation.
+
+## Séparation parfaite et séparation imparfaite
+
+Considérons deux scénarios.
+
+Dans le premier, les classes possèdent des probabilités presque opposées :
+
+$$
+(0.95,\ 0.95,\ 0.05,\ 0.05)
+$$
+
+contre
+
+$$
+(0.05,\ 0.05,\ 0.95,\ 0.95).
+$$
+
+La plupart des observations seront faciles à distinguer.
+
+Dans le second :
+
+$$
+(0.70,\ 0.65,\ 0.40,\ 0.35)
+$$
+
+contre
+
+$$
+(0.55,\ 0.50,\ 0.45,\ 0.40).
+$$
+
+Les profils sont beaucoup plus proches.
+
+Même avec un grand échantillon permettant d'estimer précisément les paramètres, la classification individuelle restera plus incertaine dans le deuxième scénario.
+
+Augmenter $N$ améliore l'estimation de la structure de population. Cela ne fait pas nécessairement disparaître le chevauchement intrinsèque entre les classes.
+
+## Taille d'échantillon et récupération
+
+La taille d'échantillon influence plusieurs dimensions de la récupération.
+
+Avec davantage d'observations, les proportions et probabilités conditionnelles sont généralement estimées avec plus de précision.
+
+Une petite classe a également davantage de chances d'être suffisamment représentée.
+
+Les critères de sélection disposent de plus d'information pour distinguer les modèles.
+
+Mais un grand échantillon ne résout pas tous les problèmes.
+
+Si deux classes sont presque identiques, elles demeurent difficiles à distinguer substantiellement. Si les indicateurs sont peu informatifs, l'ajout d'observations ne transforme pas magiquement ces variables en excellents discriminants.
+
+La quantité d'information dépend donc à la fois du nombre d'observations et de la **qualité de la séparation produite par les indicateurs**.
+
+## Les petites classes sont plus difficiles à récupérer
+
+Supposons une population avec
+
+$$
+P(C=1)=0.70,\qquad
+P(C=2)=0.25,\qquad
+P(C=3)=0.05.
+$$
+
+Dans un échantillon de 200 personnes, la troisième classe représente en moyenne seulement une dizaine d'observations.
+
+Le nombre réellement généré peut être encore plus faible par fluctuation.
+
+L'estimation de son profil devient alors difficile. Les critères de sélection peuvent préférer fusionner cette petite classe avec une autre, ou la solution peut devenir instable.
+
+Une classe rare peut donc exister parfaitement dans le mécanisme générateur tout en étant difficile à détecter dans un échantillon particulier.
+
+La simulation permet de voir concrètement pourquoi « absence de détection » ne signifie pas nécessairement « absence dans la population ».
+
+## Le rôle des données manquantes
+
+LatentClass permet d'introduire des valeurs manquantes dans les données simulées.
+
+Cette possibilité permet d'étudier une autre dimension de la récupération.
+
+Lorsqu'une observation possède moins de réponses disponibles, le modèle dispose de moins d'information pour déterminer à quelle classe son profil ressemble.
+
+Les probabilités postérieures peuvent alors devenir moins nettes.
+
+À l'échelle de l'échantillon, une quantité importante de données manquantes peut également réduire la précision avec laquelle certains paramètres sont estimés.
+
+La simulation permet de faire varier ce pourcentage et d'observer les conséquences, tout en gardant connue la structure génératrice.
+
+Il faut toutefois éviter d'en tirer une règle universelle. L'effet dépend de la quantité de données manquantes, de leur répartition, des indicateurs concernés et du mécanisme de non-réponse.
+
+## Une seule simulation ne suffit pas pour évaluer une méthode
+
+Supposons que nous générions un échantillon de 500 observations et que la LCA récupère exactement trois classes avec des profils très proches des valeurs génératrices.
+
+Cette expérience montre que la méthode a bien fonctionné **dans cet échantillon**.
+
+Elle ne démontre pas qu'elle fonctionnera toujours ainsi.
+
+Une nouvelle simulation issue exactement des mêmes paramètres produira un échantillon légèrement différent. Le modèle peut alors estimer des proportions différentes, commettre davantage d'erreurs de classification ou même conduire certains critères à favoriser un autre nombre de classes.
+
+Pour évaluer systématiquement les propriétés d'une méthode, il faudrait répéter la simulation un grand nombre de fois.
+
+C'est le principe d'une étude de Monte-Carlo.
+
+## De la démonstration pédagogique à l'étude de Monte-Carlo
+
+Une simulation unique est excellente pour comprendre le mécanisme.
+
+Une étude de Monte-Carlo pose une question plus générale.
+
+On répète, par exemple, le processus suivant plusieurs centaines de fois :
+
+1. générer un échantillon selon les mêmes paramètres;
+2. ajuster les modèles;
+3. sélectionner le nombre de classes;
+4. aligner les étiquettes;
+5. enregistrer les paramètres et la classification.
+
+On peut ensuite calculer :
+
+- la proportion de réplications où le bon nombre de classes est sélectionné;
+- le biais moyen des proportions estimées;
+- le biais des probabilités conditionnelles;
+- la fréquence de convergence;
+- la qualité moyenne de classification.
+
+On peut aussi faire varier la taille d'échantillon, la séparation des classes, leur taille ou la quantité de données manquantes.
+
+Une telle étude dépasse l'usage courant de LatentClass, mais elle permet de comprendre ce que signifie véritablement évaluer la performance d'une méthode statistique.
+
+## La récupération du nombre de classes n'est pas la récupération des individus
+
+Imaginons une simulation où :
+
+- le modèle à trois classes est correctement sélectionné;
+- les proportions estimées sont très proches des vraies proportions;
+- les profils estimés sont presque identiques aux profils générateurs;
+- 18 % des observations sont néanmoins classifiées dans une autre classe que leur classe génératrice.
+
+Faut-il conclure que la LCA a échoué?
+
+Non.
+
+La structure de population a été remarquablement bien reconstruite. L'erreur individuelle reflète peut-être surtout le chevauchement probabiliste des classes.
+
+Cette distinction est fondamentale si l'objectif de la recherche est de décrire une structure de population plutôt que de prendre des décisions individuelles.
+
+## L'inverse peut également se produire
+
+Une classification apparemment bonne ne garantit pas que toute la structure ait été correctement récupérée.
+
+Supposons qu'une classe dominante représente 90 % de la population. Une procédure qui place presque tout le monde dans cette classe pourrait obtenir une proportion élevée de classifications concordantes tout en manquant complètement les petites classes.
+
+Une mesure globale de précision peut donc masquer des échecs importants.
+
+Il faut examiner la matrice de classification et les résultats par classe, particulièrement lorsque les proportions sont déséquilibrées.
+
+Cette logique est analogue à celle rencontrée dans d'autres problèmes de classification : le taux global ne raconte pas toute l'histoire.
+
+## Comparer les profils avant les personnes
+
+Lorsqu'on évalue une simulation de LCA, une séquence logique consiste à commencer au niveau le plus structurel.
+
+D'abord : le nombre de classes a-t-il été récupéré?
+
+Ensuite : les profils estimés ressemblent-ils aux profils générateurs après alignement des étiquettes?
+
+Puis : les proportions sont-elles raisonnablement proches?
+
+Enfin : avec quelle précision les observations individuelles sont-elles classifiées?
+
+Cet ordre évite de juger toute la qualité d'une LCA sur la seule correspondance individuelle.
+
+Une méthode de modélisation de population ne doit pas être évaluée exclusivement comme un classificateur supervisé.
+
+## Un laboratoire pédagogique dans LatentClass
+
+La simulation de LatentClass permet de contrôler plusieurs dimensions du problème, notamment la taille de l'échantillon, le nombre d'indicateurs, le nombre de catégories, le nombre de classes, le nombre de covariables et la proportion de valeurs manquantes.
+
+L'application conserve également l'information sur la structure génératrice nécessaire à certaines comparaisons ultérieures.
+
+Cela permet de transformer le manuel en laboratoire.
+
+Plutôt que de seulement lire que les petites classes sont difficiles à détecter, on peut générer des données et observer ce qui se produit.
+
+Plutôt que de seulement lire que les valeurs manquantes augmentent l'incertitude, on peut comparer des simulations.
+
+Plutôt que d'accepter abstraitement le label switching, on peut voir une solution où les profils sont correctement retrouvés mais portent des numéros différents.
+
+::: {.callout-note title="Une différence fondamentale"}
+Dans une simulation, la classe génératrice est connue parce que nous avons créé les données. Dans une étude réelle, cette information n'existe pas. On ne doit donc jamais transposer à des données réelles le vocabulaire de « pourcentage de classes correctement retrouvées » comme si une vérité individuelle cachée était disponible.
+:::
+
+## Quelques expériences pédagogiques utiles
+
+Une première expérience consiste à conserver un modèle simple et à augmenter la taille de l'échantillon. On peut observer si les proportions et les profils estimés deviennent plus stables.
+
+Une deuxième consiste à comparer une structure dont les classes sont très distinctes à une structure où leurs probabilités conditionnelles sont plus proches. On observe alors l'effet de la séparation sur les probabilités postérieures et la classification.
+
+Une troisième consiste à introduire progressivement des données manquantes et à examiner l'incertitude de classification.
+
+Une quatrième consiste à augmenter le nombre de classes tout en conservant une taille d'échantillon modérée. Les problèmes de stabilité, de petites classes et de sélection deviennent alors plus visibles.
+
+L'objectif n'est pas de chercher une combinaison qui fasse « échouer » le logiciel. Il est de comprendre **quelles propriétés des données rendent le problème statistique plus ou moins difficile**.
+
+## Un exemple de récupération complète
+
+Supposons que 800 observations soient générées à partir de trois classes.
+
+Les proportions génératrices sont
+
+$$
+(0.50,\ 0.30,\ 0.20).
+$$
+
+Après comparaison des modèles, la solution à trois classes est retenue.
+
+Les proportions estimées, après alignement des classes, sont
+
+$$
+(0.48,\ 0.31,\ 0.21).
+$$
+
+Les probabilités conditionnelles estimées sont très proches des profils générateurs, avec des écarts généralement inférieurs à 0.05.
+
+La classification modale correspond à la classe génératrice pour 86 % des observations.
+
+### Qu'est-ce que je regarde?
+
+Quatre niveaux de récupération : nombre de classes, proportions, profils conditionnels et appartenances individuelles.
+
+### Comment dois-je le lire?
+
+Le bon nombre de classes est sélectionné. Les proportions et les profils sont très bien reproduits. La classification individuelle est également bonne, mais imparfaite.
+
+### Qu'est-ce que je peux conclure?
+
+Dans cet échantillon simulé, la LCA a très bien récupéré la structure génératrice de population. La plupart des observations sont également classifiées dans leur classe génératrice après alignement des étiquettes.
+
+### Qu'est-ce que je ne peux pas conclure?
+
+On ne peut pas conclure que les 14 % de discordances correspondent nécessairement à des erreurs d'estimation. Une partie peut être inévitable en raison du chevauchement entre les classes.
+
+On ne peut pas non plus conclure qu'une performance de 86 % se reproduira dans tous les échantillons issus du même mécanisme.
+
+Enfin, cette expérience ne signifie pas qu'une analyse réelle permettra de savoir si les classes estimées sont les « vraies classes », puisque la vérité génératrice n'y sera jamais observable.
+
+## Et si le modèle sélectionne le mauvais nombre de classes?
+
+Supposons maintenant que les données aient été générées avec trois classes, mais que le BIC favorise deux classes.
+
+Cette situation est pédagogiquement très intéressante.
+
+Il faut examiner les profils générateurs. Deux classes sont-elles très proches? Une classe est-elle très petite? L'échantillon est-il suffisamment grand? Les données manquantes ont-elles réduit l'information?
+
+Le résultat ne doit pas être interprété comme une preuve que le BIC est défectueux. Dans cet échantillon, les données peuvent simplement ne pas fournir suffisamment d'arguments pour justifier la complexité d'une troisième classe.
+
+Une méthode de sélection travaille à partir des données observées, pas à partir de notre connaissance privilégiée du mécanisme générateur.
+
+La @fig-comparaison-generatrice-estimee illustre exactement ce cas : les données ont été simulées avec trois classes génératrices, mais le modèle sélectionné n'en retient que deux. Une exactitude globale simple ne peut donc pas être calculée directement — il n'existe pas de correspondance un à un entre deux classes estimées et trois classes génératrices —, mais la matrice de correspondance brute reste disponible et montre comment les observations des trois classes génératrices se répartissent entre les deux classes estimées.
+
+![Comparaison entre classes prédites et classes réelles lorsque le nombre de classes estimé (2) diffère du nombre de classes génératrices (3).](images/chap10-comparaison-generatrice-estimee.png){#fig-comparaison-generatrice-estimee fig-align="center" width="75%"}
+
+## Et si le modèle sélectionne trop de classes?
+
+L'inverse peut également se produire.
+
+Des données générées avec trois classes peuvent conduire à une solution à quatre classes dans un échantillon particulier.
+
+La quatrième classe peut subdiviser l'une des classes génératrices, capter des profils atypiques ou exploiter une fluctuation d'échantillonnage.
+
+Il faut alors comparer les profils. Deux classes estimées correspondent-elles à des variantes d'une même classe génératrice? La nouvelle classe est-elle très petite? Les critères sont-ils fortement ou faiblement favorables à quatre classes?
+
+La simulation nous apprend ainsi que la sélection de $K$ est une décision statistique, non une opération de lecture directe de la vérité.
+
+## La simulation protège contre la réification des classes
+
+Paradoxalement, connaître la vérité simulée nous apprend à être plus prudent avec les données réelles.
+
+Dans une simulation, nous savons exactement que les classes existent parce que nous les avons placées dans le mécanisme générateur.
+
+Et pourtant :
+
+- leur nombre peut être mal sélectionné;
+- leurs proportions peuvent être imparfaitement estimées;
+- leurs étiquettes peuvent être permutées;
+- leurs profils peuvent se chevaucher;
+- des observations peuvent être classifiées dans une autre classe que leur classe génératrice.
+
+Si ces difficultés apparaissent même dans un monde où des classes ont réellement été imposées, la prudence doit être encore plus grande dans une étude réelle où l'existence d'une structure catégorielle n'est elle-même qu'une hypothèse de modélisation.
+
+::: {.callout-important title="La grande leçon de la simulation"}
+La simulation ne sert pas seulement à montrer que la LCA fonctionne. Elle montre aussi **ce que signifie fonctionner** et révèle les limites d'une interprétation trop littérale des classes.
+:::
+
+## Une expérience à conserver en tête
+
+Imaginez deux chercheurs analysant le même échantillon simulé.
+
+Le premier regarde uniquement la classification individuelle et constate 14 % de discordances. Il conclut que le modèle est médiocre.
+
+Le deuxième regarde uniquement les profils estimés, qui sont presque identiques aux profils générateurs. Il conclut que le modèle est parfait.
+
+Les deux conclusions sont incomplètes.
+
+Le modèle peut être excellent pour reconstruire la structure de population et imparfait pour déterminer l'appartenance de certaines personnes.
+
+Il n'existe aucune contradiction.
+
+La question « la LCA a-t-elle bien fonctionné? » doit toujours être remplacée par une question plus précise :
+
+> **Qu'est-ce que voulons-nous qu'elle récupère?**
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Comparer directement les numéros de classes génératrices et estimées | Le label switching rend les numéros arbitraires; une comparaison naïve peut suggérer un échec spectaculaire alors que les profils correspondent parfaitement | Toujours aligner les étiquettes selon les profils avant toute comparaison |
+| Conclure qu'un modèle a « échoué » uniquement parce que la classification individuelle est imparfaite | Le nombre de classes, les proportions et les profils peuvent être excellemment récupérés malgré des erreurs de classification individuelle inévitables | Évaluer séparément les quatre formes de récupération : nombre, proportions, profils, appartenances |
+| Conclure qu'un modèle a « réussi » uniquement parce que le taux global de classification correcte est élevé | Une classe dominante peut faire paraître un taux global excellent tout en masquant un échec complet à détecter les petites classes | Examiner la matrice de classification et les résultats par classe, surtout si les proportions sont déséquilibrées |
+| Généraliser les résultats d'une seule simulation comme une propriété générale de la méthode | Une nouvelle simulation issue des mêmes paramètres produira un échantillon légèrement différent, avec des résultats potentiellement différents | Traiter une simulation unique comme une démonstration pédagogique, pas comme une évaluation systématique |
+| Croire qu'augmenter la taille de l'échantillon élimine le chevauchement entre classes proches | Un plus grand échantillon améliore l'estimation de la structure de population, mais ne fait pas disparaître le chevauchement intrinsèque entre classes | Distinguer précision de l'estimation et séparation réelle entre les classes |
+| Transposer à des données réelles le vocabulaire de « pourcentage de classes correctement retrouvées » | Cette vérité individuelle n'existe que parce que les données ont été simulées; elle n'a pas d'équivalent dans une analyse réelle | Réserver ce vocabulaire aux contextes simulés, où une classe génératrice connue existe réellement |
+
+## Ce qu'il faut retenir
+
+La simulation crée une situation exceptionnelle où la structure génératrice est connue. Elle permet donc d'évaluer directement ce qui demeure invisible dans une analyse réelle.
+
+Il faut distinguer la classe génératrice, la classe latente estimée et la classe modale. Leur concordance est possible, mais aucune de ces notions ne doit être substituée aux autres.
+
+Le label switching rappelle que les numéros de classes sont arbitraires. Toute comparaison entre classes génératrices et estimées doit d'abord aligner les étiquettes selon les profils.
+
+« Récupérer les classes » peut signifier retrouver le nombre de classes, leurs proportions, leurs profils conditionnels ou les appartenances individuelles. Ces quatre réussites ne sont pas équivalentes.
+
+Une classification individuelle imparfaite peut persister même lorsque le vrai modèle générateur est connu, simplement parce que les distributions des classes se chevauchent. À l'inverse, une bonne proportion globale de classifications concordantes ne garantit pas que les petites classes ou les profils aient été correctement récupérés.
+
+La taille d'échantillon, la séparation entre les classes, leur fréquence et la quantité d'information disponible influencent la difficulté de récupération.
+
+Enfin, une simulation unique constitue une démonstration pédagogique, pas une évaluation générale de la méthode. Une étude systématique demanderait de répéter le processus selon une logique de Monte-Carlo.
+
+Nous disposons maintenant de toutes les pièces nécessaires pour réaliser une analyse complète. Le dernier chapitre réunira l'ensemble du parcours dans **LatentClass** : partir d'une question, préparer ou simuler les données, comparer les modèles, retenir une solution, interpréter les classes, examiner la classification, diagnostiquer l'indépendance locale, analyser les covariables et formuler une conclusion qui respecte les limites du modèle.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+Les classes génératrices ont les profils « élevé / faible / mixte » numérotés 1, 2, 3; les classes estimées ont exactement les mêmes profils mais numérotées 2, 3, 1. Le modèle a-t-il échoué?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Le modèle a très bien récupéré les trois profils; seule leur numérotation diffère (label switching). Il faut aligner les étiquettes selon les profils avant toute comparaison — comparer directement les numéros donnerait à tort l'impression d'un échec spectaculaire.
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+Une observation générée dans la classe 1 obtient des probabilités postérieures $(0{,}43,\ 0{,}52,\ 0{,}05)$ même en utilisant les vrais paramètres générateurs. Est-ce une erreur d'estimation?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. C'est une erreur de classification irréductible, causée par le chevauchement entre les distributions des classes. Même le vrai modèle générateur peut classifier modalement cette observation dans la mauvaise classe — cela ne reflète aucune erreur d'estimation.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Dans une simulation, le nombre de classes, les proportions et les profils sont tous très bien récupérés, mais 18 % des observations sont classifiées dans une classe autre que leur classe génératrice. Faut-il conclure que la LCA a échoué?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. La structure de population a été remarquablement bien reconstruite; l'erreur individuelle reflète surtout le chevauchement probabiliste normal entre les classes. Les quatre formes de récupération — nombre, proportions, profils, appartenances — sont distinctes et ne doivent pas être jugées comme équivalentes.
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Une classe dominante représente 90 % de la population, et une procédure obtient un taux de classification globale élevé en plaçant presque tout le monde dans cette classe. Ce taux global garantit-il une bonne récupération de la structure?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Un taux global élevé peut masquer un échec complet à détecter les petites classes. Il faut examiner la matrice de classification et les résultats par classe, particulièrement lorsque les proportions sont déséquilibrées.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Une simulation unique montre que la LCA récupère bien la structure génératrice. Peut-on conclure que la méthode fonctionnera toujours ainsi?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Une simulation unique démontre que la méthode a bien fonctionné dans cet échantillon particulier, pas qu'elle fonctionnera systématiquement de la même façon. Pour évaluer les propriétés générales d'une méthode, il faudrait répéter la simulation un grand nombre de fois — c'est le principe d'une étude de Monte-Carlo.
+:::
+:::
+
+::: {.callout-tip title="Question 6"}
+Augmenter la taille de l'échantillon $N$ élimine-t-il le chevauchement entre deux classes dont les profils sont très proches?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Un plus grand échantillon améliore l'estimation de la structure de population (proportions, profils), mais ne fait pas disparaître le chevauchement intrinsèque entre classes proches. La classification individuelle demeure incertaine dans ce cas, peu importe la taille de l'échantillon.
+:::
+:::

@@ -1,0 +1,647 @@
+# Comprendre et interpréter les classes
+
+Une fois le nombre de classes retenu, l'analyse entre dans sa phase la plus substantielle. Jusqu'ici, nous avons surtout demandé si un modèle pouvait être estimé correctement et combien de classes semblaient nécessaires pour représenter les données. Il faut maintenant répondre à une autre question : **que représentent ces classes?**
+
+La réponse ne se trouve ni dans leur numéro ni dans une étiquette produite automatiquement. Elle se construit à partir des proportions de classes et, surtout, des probabilités conditionnelles de réponse. Ces probabilités constituent la description statistique des profils latents.
+
+Interpréter une LCA consiste donc à passer d'un ensemble de probabilités à une description substantielle qui demeure fidèle aux données. Cette étape demande à la fois de la méthode et de la prudence. Une bonne interprétation doit faire ressortir les caractéristiques distinctives des classes sans transformer des différences probabilistes en portraits rigides des individus.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir lire les proportions et les probabilités conditionnelles d'une solution, comparer systématiquement les profils des classes, reconnaître les indicateurs qui les distinguent, interpréter les graphiques de profils et proposer des noms de classes qui résument les résultats sans dépasser ce que les données permettent d'affirmer.
+:::
+
+## Commencer par les proportions des classes
+
+Pour une solution à $K$ classes, le modèle estime les probabilités
+
+$$
+P(C=1),P(C=2),\ldots,P(C=K).
+$$
+
+Ces probabilités indiquent la proportion estimée de la population correspondant à chacune des classes.
+
+Supposons qu'une solution à trois classes produise
+
+$$
+P(C=1)=0.46,\qquad
+P(C=2)=0.34,\qquad
+P(C=3)=0.20.
+$$
+
+On peut alors dire que le modèle estime qu'environ 46 % de la population correspond au premier profil latent, 34 % au deuxième et 20 % au troisième.
+
+Ces proportions fournissent une première description de la solution, mais elles ne disent encore presque rien sur **la nature** des classes. Une classe représentant 46 % de la population n'est pas plus importante substantiellement simplement parce qu'elle est la plus grande.
+
+Pour comprendre les profils, il faut examiner les probabilités conditionnelles.
+
+## La question fondamentale
+
+Pour chaque indicateur et chaque classe, la LCA estime des probabilités de la forme
+
+$$
+P(Y_j=r\mid C=c).
+$$
+
+La lecture correcte est :
+
+> Parmi les personnes appartenant à la classe $c$, quelle est la probabilité d'observer la catégorie $r$ à l'indicateur $j$?
+
+Cette formulation est importante parce qu'elle évite plusieurs erreurs.
+
+La probabilité n'indique pas la proportion de la classe parmi les personnes ayant donné cette réponse. Elle ne représente pas non plus la probabilité qu'une personne appartienne à la classe compte tenu de sa réponse. Ces quantités correspondent à d'autres probabilités conditionnelles.
+
+Ici, nous décrivons **les réponses attendues à l'intérieur d'une classe**.
+
+## Un premier exemple
+
+Reprenons quatre indicateurs binaires sur les habitudes d'étude :
+
+- révision régulière;
+- préparation des lectures;
+- demande d'aide;
+- étude principalement à la veille d'un examen.
+
+Supposons que la solution retenue comporte trois classes et que les probabilités de répondre « oui » soient les suivantes :
+
+| Indicateur | Classe 1 | Classe 2 | Classe 3 |
+|---|---:|---:|---:|
+| Révision régulière | 0.88 | 0.18 | 0.55 |
+| Lectures préparées | 0.82 | 0.15 | 0.42 |
+| Demande d'aide | 0.71 | 0.30 | 0.25 |
+| Étude de dernière minute | 0.16 | 0.86 | 0.58 |
+
+La première erreur serait de lire chaque cellule séparément sans chercher la configuration générale.
+
+La classe 1 présente de fortes probabilités de révision régulière, de préparation des lectures et de demande d'aide, ainsi qu'une faible probabilité d'étude de dernière minute. Ces quatre informations forment ensemble un profil cohérent.
+
+La classe 2 présente presque l'image inverse : faibles probabilités de préparation régulière et forte probabilité d'étude de dernière minute.
+
+La classe 3 est plus nuancée. La révision régulière et l'étude de dernière minute y sont toutes deux relativement probables, alors que la demande d'aide est peu fréquente. Cette classe ne se situe donc pas nécessairement « entre » les deux autres sur une seule dimension. Elle possède une configuration particulière.
+
+C'est précisément ce que la LCA permet de révéler : des classes peuvent différer **qualitativement dans la combinaison de leurs réponses**, et pas seulement selon un niveau général faible, moyen ou élevé.
+
+## Lire horizontalement et verticalement
+
+Une stratégie simple permet d'éviter une interprétation désorganisée : lire le tableau dans les deux directions.
+
+### Lire une classe à la fois
+
+La lecture verticale consiste à examiner toutes les probabilités d'une même classe.
+
+On demande :
+
+> Quel ensemble de réponses caractérise cette classe?
+
+Cette lecture permet de construire le **profil interne** de la classe.
+
+Pour la classe 1 de l'exemple précédent, on observe simultanément une forte révision, une forte préparation, une demande d'aide fréquente et peu d'étude de dernière minute.
+
+### Lire un indicateur à la fois
+
+La lecture horizontale consiste à comparer les classes sur un même indicateur.
+
+On demande :
+
+> Cet indicateur distingue-t-il les classes?
+
+Pour la révision régulière, les probabilités sont 0.88, 0.18 et 0.55. L'indicateur contribue clairement à distinguer les profils.
+
+Pour un autre indicateur hypothétique donnant 0.52, 0.49 et 0.54, la distinction serait beaucoup plus faible.
+
+Une bonne interprétation combine ces deux lectures : **comprendre chaque profil dans son ensemble et repérer les variables qui créent les différences entre profils**.
+
+## Tous les indicateurs ne discriminent pas également les classes
+
+Un indicateur est particulièrement informatif pour l'interprétation lorsque ses probabilités conditionnelles diffèrent fortement entre les classes.
+
+Supposons :
+
+$$
+P(Y_j=1\mid C=1)=0.92
+$$
+
+et
+
+$$
+P(Y_j=1\mid C=2)=0.14.
+$$
+
+La différence est très marquée.
+
+Si les valeurs sont plutôt
+
+$$
+P(Y_j=1\mid C=1)=0.53
+$$
+
+et
+
+$$
+P(Y_j=1\mid C=2)=0.49,
+$$
+
+l'indicateur contribue peu à distinguer ces deux classes.
+
+Il n'existe cependant pas un seuil universel à partir duquel une différence devient automatiquement « importante ». L'interprétation doit tenir compte du contexte, du nombre de catégories, de la précision des estimations et de la configuration générale.
+
+L'objectif n'est pas de transformer les probabilités en une nouvelle série de tests dichotomiques, mais de reconnaître les contrastes qui structurent réellement les profils.
+
+## Probabilité élevée ne signifie pas présence obligatoire
+
+Supposons qu'une classe possède
+
+$$
+P(Y_j=1\mid C=c)=0.85.
+$$
+
+Cela signifie que la réponse 1 est très probable dans cette classe. Cela ne signifie pas que **tous** ses membres répondent 1.
+
+Environ 15 % des réponses sont encore attendues dans l'autre catégorie si le modèle décrit exactement la population.
+
+De même, une probabilité de 0.20 ne signifie pas que la caractéristique est absente de la classe. Elle signifie qu'elle est moins probable.
+
+Cette distinction est essentielle lorsque l'on transforme un profil probabiliste en description verbale.
+
+On peut écrire :
+
+> La classe est caractérisée par une forte probabilité de révision régulière.
+
+Il serait beaucoup trop fort d'écrire :
+
+> Les membres de cette classe révisent régulièrement.
+
+La première phrase décrit le modèle. La seconde transforme une tendance probabiliste en propriété déterministe des individus.
+
+## Avec plusieurs catégories, regarder toute la distribution
+
+Pour un indicateur binaire, une seule probabilité suffit souvent à résumer l'information, puisque la probabilité de l'autre réponse est son complément.
+
+Avec un indicateur à plusieurs catégories, il faut examiner l'ensemble de la distribution.
+
+Supposons une fréquence de participation codée « jamais », « parfois » et « souvent ».
+
+Pour une première classe :
+
+| Catégorie | Probabilité |
+|---|---:|
+| Jamais | 0.08 |
+| Parfois | 0.22 |
+| Souvent | 0.70 |
+
+Pour une deuxième :
+
+| Catégorie | Probabilité |
+|---|---:|
+| Jamais | 0.38 |
+| Parfois | 0.47 |
+| Souvent | 0.15 |
+
+La première classe est clairement orientée vers la catégorie « souvent ». La deuxième n'est pas simplement son contraire : la catégorie dominante est « parfois », avec également une proportion importante de « jamais ».
+
+Réduire ces distributions à un score moyen fictif ferait perdre une partie de l'information que la LCA cherche précisément à conserver.
+
+## Les profils ne sont pas des moyennes
+
+Cette question mérite une attention particulière lorsqu'on examine un graphique.
+
+Si les catégories d'un indicateur sont codées 1, 2 et 3, il serait possible de calculer artificiellement une valeur moyenne comme 2.4. Mais une telle moyenne n'est pas ce que représente directement une LCA catégorielle.
+
+Le modèle estime plutôt
+
+$$
+P(Y_j=1\mid C=c),\quad
+P(Y_j=2\mid C=c),\quad
+P(Y_j=3\mid C=c).
+$$
+
+Ces probabilités décrivent la distribution des réponses.
+
+::: {.callout-important title="Dans LatentClass"}
+Les graphiques de profils de LatentClass représentent les **probabilités conditionnelles de réponse**. Ils ne représentent pas des scores moyens ou des pseudo-moyennes obtenues à partir des codes numériques des catégories.
+:::
+
+Cette distinction est particulièrement importante pour les variables nominales, où les numéros de catégories n'ont aucun ordre quantitatif.
+
+## Comment lire un graphique de profils
+
+Un graphique de profils permet de comparer visuellement les probabilités conditionnelles entre les classes.
+
+![Graphique de profils de deux classes latentes, tel qu'affiché dans l'onglet Interprétation de LatentClass.](images/chap6-graphique-profils.png){#fig-graphique-profils fig-align="center" width="90%"}
+
+La première question à poser n'est pas « quelle ligne est la plus haute? », mais :
+
+> Quelle probabilité est représentée sur cet axe, pour quelle catégorie et quel indicateur?
+
+Il faut ensuite examiner les **contrastes**.
+
+Si deux classes suivent presque exactement le même profil sur tous les indicateurs, leur distinction substantielle peut être faible. Si leurs courbes ou leurs probabilités divergent fortement sur certains indicateurs, ceux-ci constituent des points de différenciation importants.
+
+Il faut également éviter d'interpréter les segments reliant les indicateurs comme une trajectoire continue. Les indicateurs sont des variables distinctes. La ligne sert principalement à faciliter la lecture visuelle d'un profil; elle ne signifie pas qu'il existe une évolution continue entre le premier et le deuxième indicateur.
+
+Enfin, l'échelle verticale mérite attention. Des différences visuellement spectaculaires peuvent être modestes si l'axe est très resserré. À l'inverse, une échelle allant de 0 à 1 permet généralement de replacer les écarts dans leur amplitude probabiliste réelle.
+
+## Décrire avant de nommer
+
+Une bonne pratique consiste à **décrire d'abord les probabilités**, puis seulement ensuite à chercher un nom pour la classe.
+
+Prenons une classe présentant :
+
+- une forte probabilité de révision régulière;
+- une forte probabilité de préparation des lectures;
+- une probabilité modérée de demander de l'aide;
+- une faible probabilité d'étude de dernière minute.
+
+Avant toute étiquette, cette description constitue déjà une interprétation valide.
+
+On pourrait ensuite résumer le profil par une expression comme **étude régulière et préparée**.
+
+Cette démarche est plus sûre que de commencer par un nom séduisant et de sélectionner ensuite les probabilités qui semblent le justifier.
+
+## Nommer une classe sans raconter une histoire que les données ne racontent pas
+
+Les noms de classes sont utiles. Ils rendent les résultats plus faciles à communiquer et permettent d'éviter de répéter constamment « classe 1 », « classe 2 » et « classe 3 ».
+
+Mais un nom est une **interprétation condensée**, pas un résultat directement estimé par le modèle.
+
+Supposons qu'une classe présente une forte probabilité de préparer ses lectures et de réviser régulièrement.
+
+Des noms comme :
+
+**préparation régulière**
+
+ou
+
+**étude structurée**
+
+peuvent résumer raisonnablement le profil.
+
+Des noms comme :
+
+**étudiants motivés**
+
+ou
+
+**étudiants responsables et performants**
+
+introduisent d'autres concepts. La motivation, la responsabilité et la performance n'ont peut-être jamais été mesurées.
+
+Le problème n'est pas seulement stylistique. Une étiquette trop riche peut progressivement être traitée comme si elle constituait une caractéristique observée de la classe. L'interprétation finit alors par s'éloigner du modèle qui l'a produite.
+
+::: {.callout-warning title="Une règle utile"}
+Un bon nom de classe devrait pouvoir être défendu en montrant directement les probabilités conditionnelles qui le justifient. Si l'étiquette nécessite une longue histoire pour relier les résultats au concept proposé, elle est probablement trop ambitieuse.
+:::
+
+## Les classes peuvent différer en niveau ou en forme
+
+Certaines solutions produisent principalement des différences de **niveau**.
+
+Par exemple, sur quatre comportements préventifs, une classe peut présenter des probabilités élevées partout, une autre des probabilités intermédiaires partout et une troisième des probabilités faibles partout.
+
+On pourrait alors parler de profils globalement élevé, intermédiaire et faible.
+
+D'autres solutions produisent plutôt des différences de **forme**.
+
+Une classe peut être élevée sur les indicateurs 1 et 2 mais faible sur 3 et 4, alors qu'une autre présente la configuration inverse.
+
+Ces classes sont particulièrement intéressantes parce qu'elles révèlent des combinaisons que ne résumerait pas correctement un seul score continu.
+
+Il est donc utile de demander, devant une solution :
+
+> Les classes représentent-elles surtout différents niveaux d'une même tendance générale, ou révèlent-elles des configurations qualitativement différentes?
+
+La réponse influence fortement l'interprétation substantielle.
+
+## Une classe intermédiaire n'est pas nécessairement une classe distincte qualitativement
+
+Supposons trois profils :
+
+$$
+(0.85,\ 0.80,\ 0.90,\ 0.75),
+$$
+
+$$
+(0.55,\ 0.50,\ 0.58,\ 0.52),
+$$
+
+et
+
+$$
+(0.20,\ 0.15,\ 0.25,\ 0.18).
+$$
+
+Les trois classes ont essentiellement la même forme, mais à des niveaux différents.
+
+Une solution comme celle-ci peut être statistiquement valable et substantiellement utile. Elle doit cependant être décrite pour ce qu'elle montre : principalement une gradation.
+
+Il serait excessif d'inventer trois types qualitativement différents si les probabilités indiquent surtout faible, moyen et élevé sur une même configuration générale.
+
+Cette situation rappelle qu'une LCA peut parfois discrétiser une hétérogénéité qui possède une composante continue. L'existence de plusieurs classes estimées ne suffit pas à démontrer l'existence de ruptures naturelles entre les individus.
+
+## Les proportions estimées ne sont pas les effectifs de classification
+
+Une distinction importante apparaît lorsque l'on compare les proportions estimées des classes au nombre d'observations attribuées à chacune par classification modale.
+
+Supposons un échantillon de 500 personnes et une classe dont la proportion estimée est
+
+$$
+P(C=1)=0.40.
+$$
+
+Le modèle estime donc qu'environ
+
+$$
+500\times0.40=200
+$$
+
+observations appartiennent probabilistiquement à cette classe au niveau de la population représentée par le modèle.
+
+Mais si chaque observation est ensuite attribuée à sa classe la plus probable, il n'est pas obligatoire que exactement 200 personnes soient classifiées dans la classe 1.
+
+Pourquoi? Parce que la proportion de classe est estimée en tenant compte de **toutes les probabilités d'appartenance**, alors que la classification modale transforme chaque observation en une seule attribution.
+
+Par exemple, une personne ayant des probabilités postérieures
+
+$$
+(0.45,\ 0.40,\ 0.15)
+$$
+
+contribue probabilistiquement aux trois classes lors de certaines représentations de l'incertitude, mais sera classifiée uniquement dans la première selon la règle modale.
+
+Les proportions de classes et les effectifs modaux répondent donc à des questions différentes.
+
+Nous développerons cette distinction au chapitre suivant.
+
+## Une petite classe peut être interprétable
+
+Une classe de faible taille attire naturellement l'attention.
+
+Elle peut correspondre à un profil rare mais très distinct. Dans ce cas, sa petite taille ne l'empêche pas nécessairement d'être substantiellement intéressante.
+
+Mais une petite classe peut également être instable, dépendre de quelques profils atypiques ou apparaître parce qu'un modèle trop complexe subdivise artificiellement les données.
+
+L'interprétation doit donc réunir plusieurs informations :
+
+- la taille de la classe;
+- la netteté de son profil;
+- sa stabilité;
+- sa séparation des autres classes;
+- la plausibilité substantielle de sa configuration.
+
+Il ne faut ni éliminer automatiquement une petite classe ni lui accorder une importance particulière simplement parce qu'elle est rare.
+
+## Les probabilités proches de 0 ou de 1
+
+Des probabilités conditionnelles très proches de 0 ou de 1 rendent souvent les profils faciles à décrire.
+
+Si
+
+$$
+P(Y_j=1\mid C=1)=0.98,
+$$
+
+la réponse 1 caractérise très fortement cette classe sur cet indicateur.
+
+Mais comme nous l'avons vu au chapitre sur l'estimation, des probabilités extrêmes peuvent également apparaître dans des solutions fragiles, particulièrement lorsqu'une classe est très petite.
+
+L'interprétation ne doit donc pas se limiter à admirer la netteté apparente du profil. Il faut s'assurer que cette netteté appartient à une solution suffisamment stable et défendable.
+
+## Comparer les classes par contrastes
+
+Une façon particulièrement efficace d'interpréter une solution consiste à formuler des **contrastes entre classes**.
+
+Au lieu de décrire successivement chaque classe en isolation, on peut écrire :
+
+> Les classes 1 et 2 se distinguent principalement par la révision régulière et la préparation des lectures, tandis que les classes 2 et 3 se distinguent surtout par la demande d'aide.
+
+Cette formulation identifie les dimensions qui structurent la solution.
+
+Elle est souvent plus informative qu'une série de portraits indépendants, car une classe n'a de signification que relativement aux autres classes du même modèle.
+
+Le profil de la classe 1 n'est pas « élevé » dans l'absolu. Il est élevé ou faible **sur certains indicateurs et relativement aux profils des autres classes**.
+
+## Les classes dépendent du modèle retenu
+
+Une classe n'existe pas indépendamment de la solution dans laquelle elle est estimée.
+
+Supposons qu'un modèle à deux classes produise un grand profil « intermédiaire ». Dans une solution à trois classes, ce profil peut se diviser en deux configurations plus précises. Les probabilités des autres classes peuvent également changer.
+
+Il serait donc incorrect de considérer la « classe 1 » du modèle à deux classes comme exactement le même objet que la « classe 1 » du modèle à trois classes simplement parce qu'elles portent le même numéro ou semblent vaguement similaires.
+
+Lorsque l'on compare deux solutions, il faut comparer **leurs profils complets**.
+
+Cette observation explique pourquoi l'interprétation détaillée devrait normalement venir après une sélection raisonnablement défendable du nombre de classes.
+
+## Une classe n'est pas une personne type
+
+Pour communiquer une solution, il est parfois tentant d'imaginer un « individu typique » de chaque classe.
+
+Cette stratégie peut être pédagogique si elle est clairement présentée comme une illustration. Elle devient problématique si elle fait oublier que les classes sont des distributions probabilistes.
+
+Une personne appartenant fortement à une classe ne doit pas nécessairement posséder toutes les réponses les plus probables de cette classe. Deux personnes de la même classe peuvent avoir des profils observés différents.
+
+La classe représente une **tendance probabiliste collective**, pas une fiche descriptive que chaque membre doit remplir exactement.
+
+## Peut-on comparer directement les probabilités?
+
+Oui, mais leur interprétation doit rester descriptive.
+
+Si une probabilité vaut 0.80 dans une classe et 0.40 dans une autre, la réponse est deux fois plus probable dans la première selon les paramètres estimés. On peut également parler d'un écart de 0.40 en probabilité.
+
+Mais l'objectif principal de l'interprétation des profils n'est généralement pas de multiplier les comparaisons numériques isolées. Il est de comprendre la configuration globale et les contrastes qui donnent une identité statistique aux classes.
+
+Il faut également garder à l'esprit que les probabilités sont **estimées à partir d'un échantillon**. Elles ne sont pas des constantes connues avec certitude dans la population.
+
+## Les catégories doivent conserver leur sens original
+
+Lorsqu'un indicateur possède plusieurs modalités, l'interprétation doit rester liée aux catégories originales.
+
+Supposons qu'une variable soit codée :
+
+1 = jamais  
+2 = parfois  
+3 = souvent
+
+La classe n'est pas caractérisée par « une valeur de 2.6 ». Elle est caractérisée par les probabilités estimées de répondre jamais, parfois ou souvent.
+
+Cette règle devient encore plus importante avec une variable nominale, par exemple :
+
+1 = transport en commun  
+2 = automobile  
+3 = vélo  
+4 = marche
+
+Une moyenne des codes n'aurait aucune interprétation substantielle. Les probabilités conditionnelles, elles, conservent le sens réel des réponses.
+
+LatentClass préserve les catégories originales afin que les profils puissent être interprétés dans ces termes plutôt qu'à partir de codes numériques abstraits.
+
+## Une démarche d'interprétation en cinq passages
+
+Pour éviter une lecture impressionniste, on peut interpréter une solution en cinq passages successifs.
+
+### Examiner la taille des classes
+
+Repérez les proportions estimées. Identifiez les classes dominantes et les classes plus petites, sans encore leur attribuer de signification.
+
+### Décrire chaque profil
+
+Pour chaque classe, repérez les catégories les plus et les moins probables sur chaque indicateur. Formulez une description factuelle.
+
+### Comparer les classes
+
+Identifiez les indicateurs qui créent les contrastes les plus nets. Demandez-vous si les différences portent surtout sur le niveau général ou sur la forme des profils.
+
+### Proposer des étiquettes prudentes
+
+Cherchez un nom court qui résume les caractéristiques réellement observées. Vérifiez que chaque terme de l'étiquette peut être relié aux indicateurs.
+
+### Revenir aux limites
+
+Demandez-vous ce que le nom pourrait laisser croire à tort. La classe est-elle transformée en groupe naturel? Lui attribue-t-on une cause, une personnalité ou un comportement qui n'a pas été mesuré?
+
+Cette dernière étape est aussi importante que les quatre premières.
+
+## Un exemple d'interprétation complète
+
+Reprenons notre solution à trois classes sur les habitudes d'étude.
+
+Supposons les proportions suivantes :
+
+$$
+P(C=1)=0.42,\qquad
+P(C=2)=0.37,\qquad
+P(C=3)=0.21.
+$$
+
+Les probabilités de réponse « oui » sont :
+
+| Indicateur | Classe 1 | Classe 2 | Classe 3 |
+|---|---:|---:|---:|
+| Révision régulière | 0.90 | 0.20 | 0.62 |
+| Lectures préparées | 0.84 | 0.18 | 0.31 |
+| Demande d'aide | 0.73 | 0.27 | 0.22 |
+| Étude de dernière minute | 0.14 | 0.88 | 0.67 |
+
+### Qu'est-ce que je regarde?
+
+Le premier tableau décrit la taille estimée des classes. Le deuxième décrit, pour chacune d'elles, la probabilité de répondre « oui » aux quatre indicateurs.
+
+### Comment dois-je le lire?
+
+La classe 1, qui représente environ 42 % de la population, présente des probabilités élevées de révision régulière, de préparation des lectures et de demande d'aide, ainsi qu'une faible probabilité d'étude de dernière minute.
+
+La classe 2, environ 37 %, présente le profil inverse sur plusieurs indicateurs : peu de révision régulière et de préparation, avec une très forte probabilité d'étude de dernière minute.
+
+La classe 3, environ 21 %, combine une révision assez fréquente avec peu de préparation des lectures et de demande d'aide, ainsi qu'une probabilité relativement élevée d'étude de dernière minute.
+
+### Qu'est-ce que je peux conclure?
+
+Les données sont compatibles avec trois profils latents qui se distinguent par des configurations différentes d'habitudes d'étude. La première classe pourrait être décrite comme **étude régulière et préparée**, la deuxième comme **étude principalement de dernière minute** et la troisième comme **révision partielle et tardive**.
+
+Ces étiquettes résument les probabilités observées et peuvent être utilisées pour faciliter la présentation des résultats.
+
+### Qu'est-ce que je ne peux pas conclure?
+
+On ne peut pas conclure que tous les étudiants de la première classe étudient régulièrement, ni que tous ceux de la deuxième étudient uniquement à la dernière minute.
+
+On ne peut pas non plus affirmer que les trois classes représentent des types naturels et permanents d'étudiants.
+
+Enfin, rien dans ces indicateurs ne permet à lui seul de conclure que la première classe est plus motivée, plus intelligente ou qu'elle obtiendra de meilleurs résultats scolaires.
+
+Cette dernière partie est essentielle : une interprétation complète contient toujours ses propres limites.
+
+## Dans LatentClass : passer des tableaux aux profils
+
+En haut de l'onglet **Interprétation**, un sélecteur intitulé **« Modèle interprété (nombre de classes) »** indique la solution actuellement affichée. Par défaut, il correspond au modèle recommandé automatiquement par le BIC parmi les solutions admissibles. Il peut cependant être modifié pour interpréter n'importe quelle autre solution ajustée, par exemple si l'examen des critères, des tests de comparaison ou de la stabilité de la solution suggère qu'un autre nombre de classes est préférable. Le bouton **« Réinitialiser au choix du BIC »** permet de revenir en tout temps à la recommandation automatique.
+
+![Le sélecteur « Modèle interprété (nombre de classes) » et le bouton « Réinitialiser au choix du BIC » en haut de l'onglet Interprétation. LatentClass affiche un avertissement lorsque le choix diffère de la recommandation du BIC.](images/chap6-selecteur-modele-interprete.png){#fig-selecteur-modele-interprete fig-align="center" width="90%"}
+
+Lorsque le modèle choisi diffère de celui recommandé par le BIC, un avertissement apparaît pour rappeler que ce choix doit être justifié — par exemple par l'interprétabilité, la taille des classes ou la qualité de la classification. Ce message ne bloque rien; il sert simplement de rappel visuel.
+
+Cette possibilité ne remplace pas la démarche de sélection présentée au chapitre précédent : elle permet plutôt de la mettre en pratique. Le choix du nombre de classes à interpréter demeure une décision qui doit être justifiée, et non un simple changement de valeur dans un menu déroulant.
+
+Une fois une solution retenue, LatentClass permet d'examiner les proportions de classes, les effectifs issus de la classification modale, les probabilités conditionnelles et différentes représentations graphiques des profils.
+
+L'ordre de lecture recommandé est le suivant : commencez par les proportions, puis examinez les probabilités conditionnelles avant de donner un nom aux classes. Utilisez ensuite les graphiques pour synthétiser les contrastes que vous avez déjà identifiés dans les probabilités.
+
+Les effectifs de classification modale ne doivent pas remplacer les proportions estimées, et les graphiques ne doivent pas remplacer les tableaux. Chaque représentation répond à une fonction différente.
+
+L'onglet d'interprétation de LatentClass permet ensuite de réunir ces informations autour du résumé du modèle, de l'interprétation des classes, de leurs profils et des probabilités conditionnelles.
+
+::: {.callout-note title="Une bonne habitude dans LatentClass"}
+Avant de nommer une classe, essayez de la décrire en une ou deux phrases **sans lui donner de nom**. Si cette description est claire et directement soutenue par les probabilités conditionnelles, l'étiquette viendra généralement d'elle-même.
+:::
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Transformer « forte probabilité de X » en « les membres de cette classe font X » | Une probabilité de 0,85 laisse encore environ 15 % des réponses dans l'autre catégorie; la classe reste une tendance probabiliste, pas une règle déterministe | Décrire les classes avec des formulations probabilistes (« probabilité élevée de… ») plutôt qu'affirmatives |
+| Confondre les proportions de classes $P(C=c)$ et les effectifs obtenus par classification modale | Les proportions tiennent compte de toutes les probabilités d'appartenance; la classification modale attribue chaque personne à une seule classe | Garder ces deux quantités distinctes et se rappeler qu'elles répondent à des questions différentes |
+| Choisir un nom de classe séduisant avant d'avoir décrit objectivement le profil | Le risque est de sélectionner ensuite les probabilités qui semblent justifier le nom plutôt que l'inverse | Toujours décrire le profil en une ou deux phrases neutres avant de chercher une étiquette |
+| Nommer une classe avec des concepts non mesurés (motivation, responsabilité, personnalité) | L'étiquette finit par être traitée comme une caractéristique observée, alors qu'elle dépasse ce que les indicateurs permettent d'affirmer | Vérifier que chaque terme de l'étiquette peut être directement défendu par les probabilités conditionnelles |
+| Considérer que « classe 1 » d'un modèle à deux classes est le même objet que « classe 1 » d'un modèle à trois classes | Une classe n'existe pas indépendamment de la solution dans laquelle elle est estimée; un profil peut se subdiviser ou se réorganiser | Comparer les profils complets des classes, jamais leurs numéros, lorsqu'on change de solution |
+| Ignorer automatiquement une petite classe, ou au contraire lui accorder une importance excessive uniquement parce qu'elle est rare | La taille seule ne permet pas de juger si une classe est substantiellement importante ou statistiquement fragile | Examiner conjointement la taille, la netteté du profil, la stabilité et la séparation de la classe |
+
+## Ce qu'il faut retenir
+
+Interpréter une classe latente consiste d'abord à lire un profil de probabilités conditionnelles. Les proportions indiquent la taille estimée des classes; les probabilités conditionnelles indiquent ce qui les caractérise.
+
+Une interprétation solide combine une lecture à l'intérieur de chaque classe et une comparaison entre les classes. Les indicateurs qui présentent les plus grands contrastes contribuent particulièrement à leur différenciation.
+
+Les probabilités demeurent probabilistes. Une forte probabilité ne décrit pas tous les membres d'une classe et une faible probabilité ne signifie pas qu'une réponse y est impossible.
+
+Les classes peuvent se distinguer principalement par leur niveau général ou par la forme de leurs profils. Cette distinction est importante, car une solution composée de profils faible, moyen et élevé ne raconte pas la même histoire qu'une solution comportant des configurations qualitativement différentes.
+
+Les noms de classes doivent être considérés comme des résumés interprétatifs. Ils doivent rester proches des indicateurs et ne jamais transformer une structure statistique en portrait psychologique, diagnostic, identité ou mécanisme causal non mesuré.
+
+Enfin, les proportions estimées des classes ne doivent pas être confondues avec les effectifs obtenus après classification modale. Cette différence nous conduit directement au prochain chapitre. Nous y examinerons les **probabilités postérieures**, la classification des observations, l'incertitude de cette classification, l'entropie et la qualité de séparation entre les classes.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+Une classe présente $P(Y=1\mid C=c)=0{,}85$ pour l'indicateur « révise régulièrement ». Peut-on écrire « les membres de cette classe révisent régulièrement »?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non, ce serait trop fort. On peut écrire que la classe est caractérisée par une forte probabilité de réviser régulièrement — environ 15 % des réponses attendues iraient encore dans l'autre sens si le modèle décrit exactement la population. La première formulation décrit le modèle; la seconde transforme une tendance probabiliste en propriété déterministe des individus.
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+Un échantillon de 500 personnes produit une proportion estimée $P(C=1)=0{,}40$. La classification modale attribue-t-elle nécessairement exactement 200 personnes à la classe 1?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Pas nécessairement. La proportion de classe tient compte de toutes les probabilités d'appartenance de chaque observation, alors que la classification modale attribue chaque personne à une seule classe (la plus probable). Ces deux quantités répondent à des questions différentes et peuvent diverger.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Une classe est nommée « étudiants motivés et responsables » à partir d'indicateurs sur la révision régulière et la préparation des lectures. Que faut-il en penser?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Le nom est trop ambitieux. La motivation et la responsabilité n'ont pas été mesurées par ces indicateurs. Un nom plus défendable, directement lié aux probabilités observées, serait plutôt quelque chose comme « étude régulière et préparée ».
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Trois classes ont respectivement les profils $(0{,}85,\ 0{,}80,\ 0{,}90,\ 0{,}75)$, $(0{,}55,\ 0{,}50,\ 0{,}58,\ 0{,}52)$ et $(0{,}20,\ 0{,}15,\ 0{,}25,\ 0{,}18)$ sur quatre indicateurs. S'agit-il de trois configurations qualitativement différentes?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non, essentiellement. Les trois profils ont la même forme, seulement à des niveaux différents (élevé, moyen, faible). Il serait excessif d'inventer trois types qualitativement différents alors que la solution montre surtout une gradation d'un même profil général.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Un modèle à deux classes est réestimé à trois classes. Peut-on considérer que la « classe 1 » du modèle à deux classes est le même objet que la « classe 1 » du modèle à trois classes?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Une classe n'existe pas indépendamment de la solution dans laquelle elle est estimée. Un profil peut se subdiviser ou se réorganiser d'une solution à l'autre. Comparer deux solutions exige de comparer leurs profils complets, pas leurs numéros.
+:::
+:::
+
+::: {.callout-tip title="Question 6"}
+Le sélecteur « Modèle interprété (nombre de classes) » de l'onglet Interprétation affiche par défaut un modèle à quatre classes plutôt que le modèle à trois classes recommandé par le BIC. Est-ce forcément une erreur?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Pas nécessairement — cela signifie que l'utilisateur a explicitement changé la sélection, ce qui est permis. Mais ce choix doit être justifié par l'examen du chapitre précédent (critères, tests, diagramme de transitions, stabilité), et non fait au hasard. Le bouton « Réinitialiser au choix du BIC » permet de revenir à la recommandation automatique en cas de doute.
+:::
+:::

@@ -1,0 +1,684 @@
+# Analyse complète avec LatentClass
+
+Nous avons jusqu'ici étudié séparément les principales composantes d'une analyse de classes latentes. Il est temps de les réunir dans une démarche complète.
+
+Ce chapitre suit une étude contextualisée que l'on peut **reproduire directement dans LatentClass avec les données simulées par l'application**. Il ne s'agit pas de reproduire des valeurs numériques fixes : la simulation de LatentClass comporte une composante aléatoire, de sorte que les proportions génératrices, les profils et les résultats changent d'une simulation à l'autre. L'objectif est plutôt de reproduire **le raisonnement analytique**.
+
+Cette particularité est pédagogiquement avantageuse. Les résultats présentés ici servent d'exemple de lecture, mais votre propre analyse vous obligera à prendre une véritable décision à partir des résultats obtenus plutôt qu'à rechercher les mêmes nombres que dans le manuel.
+
+::: {.callout-note title="Objectif du chapitre"}
+À la fin de ce chapitre, vous devriez pouvoir réaliser une LCA complète dans LatentClass : simuler ou préparer les données, ajuster plusieurs solutions, choisir un nombre de classes, interpréter les profils, évaluer l'incertitude de classification, examiner l'indépendance locale, analyser des covariables et rédiger une conclusion qui distingue clairement résultats, interprétation et limites.
+:::
+
+## La question de recherche
+
+Imaginons une étude portant sur les **habitudes d'étude d'étudiants universitaires**.
+
+Nous supposons que quatre indicateurs catégoriels décrivent différentes dimensions des habitudes de travail. Pour garder l'exemple suffisamment général pour être reproduit avec le simulateur de LatentClass, nous les appellerons :
+
+- $Y_1$ : comportement d'étude 1;
+- $Y_2$ : comportement d'étude 2;
+- $Y_3$ : comportement d'étude 3;
+- $Y_4$ : comportement d'étude 4.
+
+Dans une étude réelle, ces variables porteraient évidemment des noms substantiels : préparation des lectures, révision régulière, demande d'aide, étude de dernière minute, par exemple.
+
+La question générale est :
+
+> **Les réponses aux quatre indicateurs sont-elles compatibles avec l'existence de plusieurs profils latents d'habitudes d'étude, et comment ces profils peuvent-ils être décrits?**
+
+Nous ajouterons également une covariable simulée afin d'illustrer l'analyse en trois étapes.
+
+## Pourquoi commencer par une simulation?
+
+Une analyse réelle serait parfaitement possible, mais la simulation offre ici un avantage décisif : nous pourrons comparer la solution estimée à une structure génératrice connue.
+
+Nous suivrons donc deux niveaux de raisonnement.
+
+Le premier est exactement celui d'une analyse réelle : nous examinerons les modèles comme si les classes étaient inconnues.
+
+Le second est réservé à l'apprentissage : après avoir interprété la solution, nous utiliserons la classe génératrice conservée par LatentClass pour évaluer ce que le modèle a réussi à récupérer.
+
+Cette séparation est importante. Il serait méthodologiquement incorrect de choisir le nombre de classes en regardant d'abord la « bonne réponse » fournie par la simulation.
+
+## Préparer l'expérience dans LatentClass
+
+Dans **Données**, choisissez la source **Simuler des données**.
+
+Utilisez les paramètres suivants :
+
+| Paramètre | Valeur |
+|:---|---:|
+| Nombre d'observations | 500 |
+| Nombre d'indicateurs | 4 |
+| Type de catégorisation | Uniforme |
+| Nombre de catégories | 2 |
+| Nombre de classes latentes génératrices | 3 |
+| Nombre de covariables | 1 |
+| Données manquantes | 0 % |
+
+Ces choix correspondent à une situation assez simple pour permettre une première analyse complète : quatre indicateurs binaires, trois classes génératrices et une covariable.
+
+Cliquez ensuite sur **Simuler les données**.
+
+![Le panneau Paramètres de l'onglet Données, rempli avec les valeurs de cet exercice, juste avant de cliquer sur « Simuler les données ».](images/chap11-donnees-parametres.png){#fig-donnees-parametres fig-align="center" width="45%"}
+
+::: {.callout-important title="Votre résultat sera différent"}
+LatentClass génère aléatoirement les proportions des classes et les probabilités conditionnelles utilisées pour la simulation. Avec les mêmes paramètres, deux simulations ne produisent donc pas nécessairement les mêmes profils ni les mêmes résultats. C'est normal et souhaitable pour cet exercice.
+:::
+
+L'application conserve la classe génératrice de chaque observation ainsi que les paramètres de simulation. Elle peut donc, plus tard, comparer certaines caractéristiques de la solution estimée à la structure ayant réellement produit les données.
+
+## Première inspection des données
+
+Avant d'ajuster un modèle, examinez les données générées.
+
+Vous devriez disposer de quatre indicateurs destinés à la LCA, d'une covariable et d'une variable correspondant à la classe génératrice.
+
+La classe génératrice ne doit pas être utilisée comme indicateur.
+
+Elle joue uniquement le rôle de vérité connue pour l'expérience pédagogique.
+
+La covariable ne doit pas non plus être ajoutée aux indicateurs de la LCA si nous souhaitons reproduire l'approche en trois étapes décrite au chapitre précédent.
+
+La structure analytique est donc :
+
+$$
+Y_1,Y_2,Y_3,Y_4
+\longrightarrow
+\text{classes latentes},
+$$
+
+puis
+
+$$
+X
+\longrightarrow
+\text{association avec les classes}.
+$$
+
+## Qu'est-ce que je regarde?
+
+À ce stade, seulement la structure des données et les rôles attribués aux variables.
+
+## Comment dois-je le lire?
+
+Les quatre indicateurs sont les manifestations observées à partir desquelles les classes seront estimées. La covariable constitue une information externe. La classe génératrice est connue uniquement parce que les données ont été simulées.
+
+## Qu'est-ce que je peux conclure?
+
+Rien encore sur le nombre ou la nature des classes estimées.
+
+## Qu'est-ce que je ne peux pas conclure?
+
+Le fait d'avoir demandé trois classes au simulateur ne doit pas être utilisé comme justification pour retenir automatiquement trois classes dans l'analyse. L'objectif est précisément de voir si les données observées permettent de récupérer cette structure.
+
+## Configurer l'analyse
+
+Passez à **Analyse**.
+
+Sélectionnez les quatre indicateurs catégoriels pour l'analyse LCA.
+
+Sélectionnez la covariable simulée dans la zone consacrée aux covariables.
+
+Pour une première analyse, utilisez :
+
+| Paramètre | Valeur |
+|:---|---:|
+| Nombre maximum de classes à tester | 4 |
+| Nombre de départs aléatoires | 20 |
+| Nombre maximum d'itérations | 1000 |
+
+L'application ajustera donc les solutions de 1 à 4 classes.
+
+Les 20 départs aléatoires réduisent le risque de retenir un maximum local défavorable, sans garantir mathématiquement que le maximum global a été trouvé. La limite de 1000 itérations laisse à chaque estimation une marge raisonnable pour converger.
+
+Cliquez sur **Lancer l'analyse**.
+
+## Commencer par l'estimation, pas par l'interprétation
+
+Lorsque les résultats apparaissent, résistez à la tentation de regarder immédiatement les profils de la solution à trois classes simplement parce que nous savons que trois classes ont généré les données.
+
+Commencez par vérifier les solutions ajustées.
+
+Pour chaque nombre de classes, examinez notamment :
+
+- la convergence;
+- la log-vraisemblance;
+- les degrés de liberté;
+- l'AIC;
+- le BIC;
+- les autres critères disponibles;
+- les informations de comparaison entre solutions.
+
+Une solution non admissible ou clairement instable ne doit pas être retenue simplement parce qu'un critère numérique lui est favorable.
+
+## Un tableau illustratif
+
+Votre tableau sera différent, mais imaginons que l'analyse produise une configuration de ce genre :
+
+| Classes | LogLik | AIC | BIC | DF |
+|---:|---:|---:|---:|---:|
+| 1 | -1325 | 2666 | 2700 | 7 |
+| 2 | -1248 | 2530 | 2602 | 2 |
+| 3 | -1219 | 2490 | 2600 | 0 |
+| 4 | -1211 | 2492 | 2640 | -5 |
+
+**Ces valeurs sont pédagogiques et ne constituent pas les résultats attendus de votre simulation.**
+
+La @fig-tableau-ajustement montre à quoi ressemble ce même tableau dans l'application, pour la simulation réellement utilisée dans ce manuel — accompagné du graphique intégré de LatentClass, qui trace directement l'AIC et le BIC selon le nombre de classes. Dans cet exemple réel, le BIC atteint son minimum à **deux** classes plutôt qu'à trois comme dans l'illustration ci-dessus : c'est un excellent rappel que le nombre de classes favorisé dépend entièrement de l'échantillon, et non d'un scénario prévisible à l'avance.
+
+![Comparaison des solutions à 1, 2, 3 et 4 classes, avec le graphique AIC/BIC intégré de LatentClass, pour la simulation utilisée dans ce manuel.](images/chap11-tableau-ajustement.png){#fig-tableau-ajustement fig-align="center" width="95%"}
+
+La solution à quatre classes possède ici une meilleure log-vraisemblance, ce qui est normal : ajouter des paramètres permet généralement d'améliorer l'ajustement brut.
+
+Mais elle possède des degrés de liberté négatifs. Elle est donc surparamétrée relativement à la structure disponible et ne doit pas devenir le choix automatique simplement parce que sa vraisemblance est meilleure.
+
+La solution à trois classes est saturée dans cet exemple illustratif, avec
+
+$$
+DF=0.
+$$
+
+Elle doit être distinguée d'une solution à degrés de liberté négatifs.
+
+## Lire le BIC
+
+Dans LatentClass, le BIC constitue le critère principal de sélection automatique parmi les solutions admissibles.
+
+Dans notre tableau illustratif :
+
+$$
+BIC_1=2700,
+$$
+
+$$
+BIC_2=2602,
+$$
+
+et
+
+$$
+BIC_3=2600.
+$$
+
+La solution à trois classes possède le plus petit BIC, mais son avantage sur la solution à deux classes est très faible.
+
+Ce résultat ne justifie donc pas une déclaration triomphale selon laquelle « trois classes sont prouvées ».
+
+Il indique plutôt que, parmi les solutions admissibles de cet exemple, le BIC favorise légèrement trois classes.
+
+## Ajouter les autres critères
+
+Examinez ensuite l'AIC et les autres critères d'information présentés par l'application.
+
+Dans une simulation réelle, certains peuvent favoriser trois classes tandis que d'autres préfèrent deux ou quatre classes.
+
+Cette divergence n'est pas un problème à éliminer. Elle reflète des compromis différents entre ajustement et complexité.
+
+Consultez également les comparaisons entre solutions adjacentes, notamment le LMR lorsque disponible.
+
+Le BLRT peut fournir une information complémentaire, mais son calcul repose sur des réplications bootstrap et peut être sensiblement plus long. Il n'est pas nécessaire de l'utiliser mécaniquement dans chaque exercice simplement pour accumuler un indice supplémentaire.
+
+## Une décision raisonnée
+
+Supposons que votre analyse produise la configuration suivante :
+
+- le BIC favorise trois classes;
+- l'AIC favorise quatre classes;
+- le LMR appuie le passage de deux à trois classes mais pas clairement celui de trois à quatre;
+- la solution à quatre classes contient une très petite classe ou présente une interprétation fragile;
+- les trois classes de la solution à trois classes possèdent des profils distincts et interprétables.
+
+La décision raisonnable serait alors de retenir trois classes.
+
+La justification ne serait pas :
+
+> Le BIC a gagné.
+
+Elle serait plutôt :
+
+> La solution à trois classes offre le meilleur compromis entre les critères d'information, les comparaisons entre solutions, la taille des classes, leur séparation et leur interprétabilité.
+
+C'est exactement le type de raisonnement que doit produire une LCA.
+
+## Si votre simulation préfère deux classes
+
+Cela peut arriver.
+
+Ne recommencez pas immédiatement la simulation pour obtenir « le bon résultat ».
+
+Examinez plutôt les paramètres générateurs.
+
+Deux classes sont-elles relativement proches? Une classe génératrice est-elle très petite? Les profils se chevauchent-ils fortement?
+
+La simulation devient alors plus instructive qu'une réplication où tout fonctionne parfaitement.
+
+Vous pouvez conserver cette solution et expliquer pourquoi l'échantillon ne fournit peut-être pas suffisamment d'information pour distinguer les trois classes génératrices.
+
+## Si votre simulation préfère quatre classes
+
+Là encore, ne considérez pas automatiquement le résultat comme une erreur.
+
+Examinez les profils de la solution à quatre classes.
+
+Une classe génératrice semble-t-elle divisée en deux sous-profils estimés? Une classe est-elle très petite? L'amélioration des critères est-elle importante ou marginale?
+
+Vérifiez également les degrés de liberté et la stabilité de l'estimation.
+
+L'objectif est de comprendre **pourquoi les données observées soutiennent une solution différente de la structure génératrice**, et non de forcer le logiciel à reproduire le nombre que nous lui avions demandé au départ.
+
+## Passer à l'interprétation des classes
+
+Supposons maintenant qu'une solution à trois classes soit retenue.
+
+Passez aux informations détaillées de cette solution, puis à **Interprétation**.
+
+Commencez par les probabilités estimées des classes.
+
+Imaginons :
+
+$$
+P(C=1)=0.44,\qquad
+P(C=2)=0.35,\qquad
+P(C=3)=0.21.
+$$
+
+La classe 1 est la plus fréquente et la classe 3 la moins fréquente.
+
+La @fig-onglet-interpretation montre la description réelle produite par LatentClass pour la solution à trois classes retenue dans cet exercice : ici, ce sont les classes 2 et 3 qui sont les plus fréquentes (40 % chacune) et la classe 1 la plus petite (21 %) — l'inverse de l'exemple hypothétique ci-dessus. L'application rappelle d'ailleurs explicitement, dans son propre texte, que ces profils décrivent la structure estimée par le modèle et ne constituent pas, à eux seuls, une preuve de groupes substantifs distincts dans la population — exactement la mise en garde de ce chapitre.
+
+![Description des classes latentes produite par LatentClass, pour la solution à trois classes retenue dans cet exercice.](images/chap11-onglet-interpretation.png){#fig-onglet-interpretation fig-align="center" width="80%"}
+
+Mais ces proportions ne nous disent pas encore ce que représentent les classes.
+
+Il faut maintenant examiner les probabilités conditionnelles.
+
+## Construire les profils
+
+Imaginons les probabilités suivantes de répondre dans la catégorie 1 :
+
+| Indicateur | Classe 1 | Classe 2 | Classe 3 |
+|---|---:|---:|---:|
+| $Y_1$ | 0.88 | 0.22 | 0.54 |
+| $Y_2$ | 0.81 | 0.18 | 0.39 |
+| $Y_3$ | 0.76 | 0.34 | 0.29 |
+| $Y_4$ | 0.14 | 0.84 | 0.61 |
+
+Encore une fois, ces valeurs sont **illustratives**.
+
+Dans une véritable étude sur les habitudes d'étude, nous pourrions associer conceptuellement $Y_1$, $Y_2$, $Y_3$ et $Y_4$ à des comportements comme la révision, la préparation, la demande d'aide et l'étude de dernière minute.
+
+## Qu'est-ce que je regarde?
+
+Pour chaque classe, la probabilité de produire chaque catégorie de réponse aux indicateurs.
+
+## Comment dois-je le lire?
+
+La classe 1 possède des probabilités élevées sur les trois premiers indicateurs et une faible probabilité sur le quatrième.
+
+La classe 2 présente une configuration presque inverse.
+
+La classe 3 possède un profil mixte.
+
+L'interprétation doit porter sur **la configuration complète**, pas sur une cellule isolée.
+
+## Qu'est-ce que je peux conclure?
+
+Les trois classes représentent des profils probabilistes distincts de réponses aux indicateurs.
+
+Si les variables avaient les significations contextuelles proposées, nous pourrions envisager des étiquettes comme :
+
+- **étude régulière et préparée**;
+- **étude principalement de dernière minute**;
+- **profil mixte ou partiellement structuré**.
+
+## Qu'est-ce que je ne peux pas conclure?
+
+Nous ne pouvons pas affirmer que chaque personne de la première classe possède nécessairement tous les comportements associés au profil.
+
+Nous ne pouvons pas non plus transformer ces classes en types psychologiques fixes ou conclure que l'une d'elles représente des étudiants plus motivés, plus intelligents ou plus responsables sans avoir mesuré ces concepts.
+
+## Utiliser les graphiques correctement
+
+Examinez maintenant les graphiques de profils.
+
+Ils permettent de voir rapidement quels indicateurs distinguent les classes et si les différences portent surtout sur le niveau ou sur la forme des profils.
+
+Rappelez-vous cependant que les lignes représentent des **probabilités conditionnelles de réponse**.
+
+Elles ne représentent ni des moyennes des codes numériques ni une trajectoire continue entre les indicateurs.
+
+Le graphique sert à synthétiser le tableau; il ne doit pas remplacer la lecture des probabilités.
+
+## Examiner les probabilités postérieures
+
+Passez ensuite à la section **Prédictions**.
+
+Pour chaque observation, LatentClass fournit les probabilités postérieures d'appartenance aux classes et la classification modale.
+
+Une observation pourrait par exemple présenter
+
+$$
+(0.95,\ 0.03,\ 0.02).
+$$
+
+Sa classification est très nette.
+
+Une autre pourrait présenter
+
+$$
+(0.43,\ 0.39,\ 0.18).
+$$
+
+Elle sera également attribuée à la classe 1, mais avec beaucoup plus d'incertitude.
+
+Ces deux observations ne doivent pas être considérées comme également certaines simplement parce qu'elles reçoivent la même classe modale.
+
+## Résumer la qualité de classification
+
+LatentClass fournit notamment :
+
+- la probabilité postérieure maximale moyenne;
+- la probabilité postérieure maximale médiane;
+- la proportion d'observations dont la probabilité maximale est inférieure à 0.70.
+
+Supposons, à titre illustratif :
+
+$$
+\overline{P_{\max}}=0.87,
+$$
+
+une médiane de 0.91 et 12 % des observations sous 0.70.
+
+On pourrait écrire :
+
+> La classification est globalement assez nette, mais une minorité non négligeable d'observations demeure compatible avec plusieurs classes.
+
+Il serait excessif d'écrire :
+
+> 88 % des observations sont correctement classifiées.
+
+Avec des données réelles, nous ne connaissons pas la classe vraie. Le seuil de 0.70 décrit la netteté de l'attribution, pas son exactitude.
+
+## Comparer aux classes génératrices
+
+Notre simulation nous permet maintenant d'aller plus loin.
+
+LatentClass conserve la classe génératrice. Lorsque le nombre de classes estimé correspond au nombre de classes génératrices, la comparaison peut être effectuée en tenant compte de la permutation des étiquettes.
+
+Cette correction est indispensable à cause du label switching.
+
+Supposons qu'après correspondance des classes, 84 % des observations possèdent une classe modale correspondant à leur classe génératrice.
+
+Ce résultat est intéressant, mais il ne faut pas conclure que le modèle a « 16 % d'erreurs » au sens où un modèle de population serait faux.
+
+Une partie de ces discordances peut provenir du chevauchement intrinsèque des classes.
+
+Revenez alors aux profils générateurs et estimés : ont-ils été bien récupérés? Les proportions sont-elles proches? Les classes qui se confondent sont-elles celles dont les profils sont les plus similaires?
+
+Cette comparaison est beaucoup plus informative qu'un taux global isolé.
+
+## Examiner l'indépendance locale
+
+Une solution interprétable et bien classifiée n'est pas encore entièrement évaluée.
+
+Passez à la section **Indépendance locale**.
+
+Commencez par les résidus des profils de réponse.
+
+LatentClass utilise ici les diagnostics de profils de réponse afin de comparer les fréquences observées et attendues.
+
+Repérez les profils dont les écarts standardisés attirent l'attention.
+
+Un résidu positif indique un profil observé plus souvent que prévu par le modèle; un résidu négatif indique un profil observé moins souvent que prévu.
+
+Ne transformez pas un seuil pratique en verdict.
+
+La question est de savoir si les écarts importants forment une structure reconnaissable.
+
+## Chercher une convergence des diagnostics
+
+Examinez ensuite les associations résiduelles bivariées.
+
+Supposons que plusieurs profils mal reproduits impliquent $Y_2$ et $Y_3$ et que l'association résiduelle de cette paire soit également importante.
+
+Les deux diagnostics convergent alors vers une même dépendance locale potentielle.
+
+Vous pourriez conclure :
+
+> Le modèle semble laisser subsister une association entre $Y_2$ et $Y_3$ qui n'est pas entièrement expliquée par les classes.
+
+Vous ne pourriez pas conclure :
+
+> L'indépendance locale est fausse, donc la solution entière doit être rejetée.
+
+Il faut examiner l'ampleur, la fréquence des profils concernés et la signification substantielle des deux indicateurs.
+
+## Si les diagnostics sont rassurants
+
+Supposons plutôt que les résidus importants soient rares, concernent des profils peu fréquents et ne convergent pas vers une paire particulière d'indicateurs.
+
+On pourrait alors écrire :
+
+> Les diagnostics ne révèlent pas de dépendance locale résiduelle suffisamment structurée pour remettre clairement en question la solution retenue.
+
+Cette formulation est préférable à :
+
+> L'indépendance locale est prouvée.
+
+Un diagnostic qui ne détecte pas de problème majeur ne démontre jamais parfaitement l'hypothèse.
+
+## Examiner la covariable
+
+Nous avons demandé au simulateur une covariable.
+
+LatentClass peut donc appliquer son analyse en trois étapes.
+
+Cette procédure estime d'abord la structure latente, tient compte de l'incertitude de classification, puis étudie l'association entre la covariable et les classes.
+
+Supposons que la classe 1 serve de référence et que l'application fournisse :
+
+| Contraste | Coefficient | Erreur-type | $p$ |
+|:---|---:|---:|---:|
+| Classe 2 vs classe 1 | 0.52 | 0.19 | 0.006 |
+| Classe 3 vs classe 1 | 0.17 | 0.21 | 0.42 |
+
+Pour la classe 2 contre la classe 1,
+
+$$
+\exp(0.52)\approx1.68.
+$$
+
+Une augmentation d'une unité de la covariable est donc associée, dans cet exemple, à une multiplication d'environ 1.68 des chances relatives d'appartenir à la classe 2 plutôt qu'à la classe 1.
+
+Le deuxième contraste ne fournit pas d'argument convaincant contre l'absence d'association.
+
+## Qu'est-ce que je regarde?
+
+Une association entre une variable externe et l'appartenance aux classes, estimée avec une procédure qui tient compte de l'incertitude de classification.
+
+## Comment dois-je le lire?
+
+Le signe du coefficient indique la direction du contraste relativement à la classe de référence. Son exponentielle fournit un rapport de chances.
+
+## Qu'est-ce que je peux conclure?
+
+Dans l'exemple illustratif, la covariable est associée au contraste entre les classes 2 et 1.
+
+## Qu'est-ce que je ne peux pas conclure?
+
+Nous ne pouvons pas conclure que la covariable cause l'appartenance à la classe 2.
+
+Nous ne devons pas non plus utiliser cette association pour redéfinir après coup le sens de la classe. Le profil de la classe demeure défini par ses indicateurs.
+
+## Revenir à la structure génératrice
+
+À ce stade, l'analyse proprement dite est terminée.
+
+La simulation nous permet cependant un dernier retour pédagogique.
+
+Comparez :
+
+- le nombre de classes génératrices et le nombre retenu;
+- les proportions génératrices et estimées;
+- les probabilités conditionnelles génératrices et estimées;
+- les classes génératrices et les classifications modales après alignement des étiquettes.
+
+Ces quatre comparaisons ne mesurent pas la même réussite.
+
+Vous pourriez obtenir une excellente récupération des profils et des proportions, mais une classification individuelle seulement modérée.
+
+Vous pourriez aussi sélectionner deux classes alors que trois ont généré les données, notamment si deux profils générateurs sont proches ou si une classe est petite.
+
+Le résultat le plus intéressant n'est donc pas nécessairement celui où tout correspond parfaitement. C'est celui que vous pouvez **expliquer statistiquement**.
+
+## Un exemple de conclusion complète
+
+Supposons que notre analyse illustrative ait réellement produit les résultats décrits précédemment.
+
+Une conclusion pourrait prendre la forme suivante :
+
+> L'analyse de classes latentes des quatre indicateurs soutient une solution à trois classes. Cette solution offre un compromis raisonnable entre ajustement et parcimonie : le BIC est minimal parmi les solutions admissibles, les comparaisons avec les solutions voisines ne justifient pas clairement une complexité supplémentaire et les trois profils sont substantiellement distincts.
+>
+> La première classe, la plus fréquente, présente des probabilités élevées sur les trois premiers indicateurs et une faible probabilité sur le quatrième. La deuxième présente une configuration largement inverse, tandis que la troisième possède un profil mixte. Ces classes doivent être interprétées comme des profils probabilistes plutôt que comme des catégories déterministes d'individus.
+>
+> Les probabilités postérieures indiquent une séparation globalement satisfaisante, bien qu'une partie des observations demeure incertaine. Les effectifs de classification modale ne sont donc pas interprétés comme des tailles de groupes parfaitement observées.
+>
+> Les diagnostics d'indépendance locale ne révèlent pas, dans cet exemple, de dépendance résiduelle suffisamment structurée pour remettre clairement en question la solution. L'analyse en trois étapes indique par ailleurs une association entre la covariable et le contraste entre les classes 2 et 1. Cette relation est interprétée comme associative et non causale.
+>
+> Comme les données sont simulées, la comparaison avec la structure génératrice montre que le modèle récupère raisonnablement le nombre de classes, leurs profils et leurs proportions. Certaines discordances individuelles demeurent néanmoins, ce qui rappelle qu'une bonne récupération de la structure de population n'implique pas une classification parfaite de chaque observation.
+
+Cette conclusion est beaucoup plus informative qu'une succession de critères, de valeurs de $p$ et de noms de classes.
+
+Elle raconte **le raisonnement statistique complet**.
+
+## Ce qu'une conclusion ne devrait pas dire
+
+Une conclusion comme celle-ci serait problématique :
+
+> Le BIC prouve qu'il existe trois vrais types d'étudiants. L'entropie montre que les étudiants sont correctement classés. La classe 1 correspond aux étudiants motivés, et la covariable explique pourquoi ils appartiennent à cette classe.
+
+Chaque proposition dépasse ce que le modèle permet d'affirmer.
+
+Le BIC compare des solutions; il ne prouve pas l'existence ontologique de groupes naturels.
+
+L'entropie mesure la séparation des probabilités postérieures; elle ne valide pas une vérité externe.
+
+Une étiquette comme « motivés » doit être soutenue par des indicateurs de motivation.
+
+Enfin, une association avec une covariable ne démontre pas un mécanisme causal.
+
+## Un parcours reproductible
+
+Pour refaire l'analyse dans LatentClass, le parcours complet peut être résumé ainsi :
+
+1. dans **Données**, simuler 500 observations, 4 indicateurs binaires, 3 classes, 1 covariable et 0 % de données manquantes;
+2. examiner les données et garder distincts indicateurs, covariable et classe génératrice;
+3. dans **Analyse**, sélectionner les quatre indicateurs et la covariable;
+4. tester jusqu'à 4 classes avec 20 départs aléatoires et 1000 itérations;
+5. vérifier la convergence et l'admissibilité des solutions;
+6. comparer BIC, AIC, autres critères et comparaisons entre solutions;
+7. retenir une solution en considérant aussi taille, séparation et interprétabilité;
+8. examiner les proportions et probabilités conditionnelles;
+9. décrire les profils avant de leur donner un nom;
+10. examiner les probabilités postérieures, la classification modale et l'incertitude;
+11. avec les données simulées, comparer la solution à la structure génératrice après prise en compte du label switching;
+12. examiner les résidus de profils et les associations résiduelles bivariées;
+13. interpréter l'analyse en trois étapes de la covariable;
+14. rédiger une conclusion distinguant résultat, interprétation et limite.
+
+Cette liste constitue un aide-mémoire. Dans une véritable analyse, plusieurs étapes demanderont des allers-retours. Un diagnostic peut conduire à réexaminer le nombre de classes, et une interprétation fragile peut amener à comparer de nouveau deux solutions concurrentes.
+
+## Une dernière grille de raisonnement
+
+Avant de considérer une LCA terminée, posez-vous quatre questions pour chacune de ses grandes composantes.
+
+### Qu'est-ce que je regarde?
+
+Identifiez précisément la statistique ou la représentation : critère d'information, proportion de classe, probabilité conditionnelle, probabilité postérieure, résidu, coefficient de covariable.
+
+### Comment dois-je le lire?
+
+Déterminez son orientation et son rôle. Plus petit BIC, plus grande probabilité conditionnelle, signe d'un résidu ou d'un coefficient : ces nombres ne parlent pas tous le même langage.
+
+### Qu'est-ce que je peux conclure?
+
+Formulez la conclusion la plus proche possible du résultat réellement observé.
+
+### Qu'est-ce que je ne peux pas conclure?
+
+Cherchez explicitement l'extrapolation tentante : certitude d'appartenance, groupe naturel, cause, diagnostic individuel, preuve qu'un nombre de classes est « vrai ».
+
+Cette quatrième question est souvent celle qui distingue une interprétation techniquement correcte d'une interprétation réellement rigoureuse.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
+|---|---|---|
+| Regarder d'abord le nombre de classes demandé au simulateur avant d'examiner objectivement les critères | Choisir le nombre de classes en connaissant déjà la « bonne réponse » invalide la démarche de sélection | Traiter les modèles comme si les classes étaient inconnues, et ne revenir à la structure génératrice qu'après avoir choisi une solution |
+| Relancer la simulation jusqu'à obtenir « le bon résultat » | Un résultat différent du nombre génératif est souvent l'exercice le plus instructif, pas un échec à corriger | Examiner pourquoi l'échantillon ne fournit peut-être pas assez d'information pour distinguer les classes génératrices |
+| Justifier une décision par « le BIC a gagné » | Cela réduit une argumentation à un seul chiffre, sans tenir compte des autres critères, de la taille, de la séparation et de l'interprétabilité | Formuler la décision comme un compromis entre plusieurs sources d'information convergentes |
+| Traiter un pourcentage de classification correcte comme le « taux d'erreur » du modèle | Une partie des discordances vient du chevauchement intrinsèque des classes, pas d'une erreur du modèle — et cette vérité n'existe qu'en simulation | Revenir aux profils générateurs et estimés pour comprendre l'origine des discordances |
+| Transformer un diagnostic d'indépendance locale imparfait en rejet complet de la solution | Un résidu isolé ou une dépendance mineure ne suffit pas à invalider toute l'analyse | Chercher une convergence structurée entre plusieurs diagnostics avant de remettre en question la solution |
+| Écrire qu'une hypothèse ou un nombre de classes est « prouvé » par un indice statistique | Un BIC favorable, une entropie élevée ou une association covariable ne constituent jamais une preuve ontologique ou causale | Formuler les conclusions en termes de compromis statistique et d'association, jamais de preuve définitive |
+
+## Ce qu'il faut retenir
+
+Une analyse de classes latentes ne se résume pas à ajuster plusieurs modèles et à sélectionner la ligne possédant le plus petit BIC.
+
+Elle commence par une question substantielle et par des indicateurs dont le rôle doit être clairement défini.
+
+L'estimation doit être suffisamment stable. Le nombre de classes doit être choisi en combinant critères d'information, comparaisons entre solutions, admissibilité, taille des classes, séparation et interprétabilité.
+
+Une fois la solution retenue, les classes sont décrites par leurs proportions et leurs probabilités conditionnelles. Les noms de classes ne sont que des résumés interprétatifs de ces profils.
+
+Les probabilités postérieures rappellent ensuite que l'appartenance individuelle demeure incertaine. La classification modale est utile, mais elle simplifie cette information.
+
+Les diagnostics d'indépendance locale permettent d'examiner ce que le modèle ne reproduit pas entièrement. Les covariables peuvent être reliées aux classes en tenant compte de l'incertitude de classification, sans devenir pour autant des causes des classes.
+
+Enfin, la simulation montre qu'il n'existe pas une seule manière de « retrouver les classes ». Le nombre de classes, leurs proportions, leurs profils et les appartenances individuelles constituent quatre problèmes distincts.
+
+C'est cette succession de décisions, de vérifications et de limites qui transforme une sortie de logiciel en **analyse de classes latentes**.
+
+## Vérifiez votre compréhension
+
+::: {.callout-tip title="Question 1"}
+Une simulation demandée avec trois classes génératrices produit un modèle où le BIC favorise deux classes. Faut-il relancer la simulation jusqu'à obtenir trois classes?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Il faut plutôt examiner pourquoi l'échantillon ne fournit peut-être pas assez d'information pour distinguer les trois classes génératrices — classes proches, petite classe, etc. C'est souvent l'exercice le plus instructif, pas un résultat à corriger.
+:::
+:::
+
+::: {.callout-tip title="Question 2"}
+Dans un tableau de comparaison, le BIC favorise trois classes mais son avantage sur deux classes est minime (2602 contre 2600). Peut-on conclure que « trois classes sont prouvées »?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Un avantage minime au BIC ne justifie pas une déclaration triomphale. Il faut combiner cette information avec les autres critères, les comparaisons entre solutions, la taille des classes, leur séparation et leur interprétabilité avant de trancher.
+:::
+:::
+
+::: {.callout-tip title="Question 3"}
+Après alignement des étiquettes, 84 % des observations ont une classe modale correspondant à leur classe génératrice. Peut-on dire que « le modèle a 16 % d'erreurs » comme s'il s'agissait d'un modèle faux?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. Une partie de ces discordances peut simplement provenir du chevauchement intrinsèque entre les classes, pas d'une erreur du modèle. Il faut revenir aux profils générateurs et estimés pour comprendre l'origine des discordances plutôt que d'interpréter ce taux comme un jugement global de qualité.
+:::
+:::
+
+::: {.callout-tip title="Question 4"}
+Les diagnostics d'indépendance locale ne révèlent aucun résidu important. Peut-on conclure que « l'indépendance locale est prouvée »?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+Non. L'absence de signal détecté ne démontre jamais parfaitement une hypothèse; on peut seulement dire que les diagnostics ne révèlent pas de dépendance résiduelle suffisamment structurée pour remettre en question la solution retenue.
+:::
+:::
+
+::: {.callout-tip title="Question 5"}
+Une conclusion affirme : « Le BIC prouve qu'il existe trois vrais types d'étudiants. » Que répondre?
+
+::: {.callout-note collapse="true" title="Voir la réponse"}
+C'est une extrapolation abusive. Le BIC compare des solutions selon un compromis entre ajustement et complexité; il ne prouve jamais l'existence ontologique de groupes naturels dans la population.
+:::
+:::

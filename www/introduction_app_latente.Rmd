@@ -1,0 +1,71 @@
+
+---
+title: "Introduction à l'application d'analyse de classes latentes"
+output: html_document
+---
+
+## Bienvenue dans l'application d'Analyse de Classes Latentes
+
+Cette application vous permet de réaliser des analyses de classes latentes (LCA) de manière intuitive et interactive. Voici comment l'utiliser :
+
+## Structure de l'application
+
+L'application est organisée en trois sections principales, accessibles via les onglets en haut de la page :
+
+1. **Données** – Importer ou simuler vos données d'analyse
+   - Simuler des données avec un nombre spécifié de classes, items et observations
+   - Charger un jeu de données d'exemple préinstallé
+   - Importer vos propres données (formats CSV, Excel, Stata, SPSS)
+2. **Analyse** – Configurer et exécuter l'analyse LCA
+   - Sélectionner les variables à inclure dans l'analyse
+   - Spécifier des covariables pour l'analyse R3STEP
+   - Définir le nombre maximum de classes à tester
+   - Exécuter l'analyse et explorer différents modèles
+3. **Interprétation** – Examiner et interpréter les résultats
+   - Voir le résumé du modèle optimal
+   - Explorer les profils des classes identifiées
+   - Examiner les probabilités conditionnelles en détail
+
+## Flux de travail recommandé
+
+1. Commencez par l'onglet **Données** pour préparer vos données d'analyse
+2. Passez à l'onglet **Analyse** pour configurer et exécuter votre modèle LCA
+3. Explorez les différents sous-onglets de résultats pour comprendre votre modèle
+4. Terminez avec l'onglet **Interprétation** pour une synthèse claire des résultats
+
+## Fonctionnalités principales
+
+### Onglet Données
+
+- **Simulation de données** – Générez des données synthétiques avec des paramètres spécifiés
+- **Données d'exemple** – Chargez des jeux de données préinstallés issus des packages `poLCA` et `poLCAExtra`
+- **Import de données** – Importez vos propres données depuis divers formats de fichiers
+- **Aperçu des données** – Visualisez vos données sous forme de tableau et, dans le cas des données simulées, examinez les paramètres de simulation
+
+### Onglet Analyse
+
+- **Sélection de variables** – Choisissez les variables catégorielles à inclure
+- **Inclusion de covariables** – Ajoutez des covariables pour l'analyse R3STEP
+- **Paramétrage du modèle** – Définissez le nombre de classes à tester et d'autres paramètres techniques
+- **Résultats complets** :
+  - Ajustement du modèle – Comparez AIC, BIC pour différents modèles
+  - Détails des modèles – Probabilités des classes et conditionnelles
+  - Visualisation des réponses par classe
+  - Prédictions et classification des observations
+  - Covariables – Effets sur l'appartenance aux classes
+  - Tests d'indépendance locale
+  - Tests de sélection de modèle (LRT, BLRT)
+
+### Onglet Interprétation
+
+- **Résumé du modèle** – Synthèse du modèle optimal avec recommandations
+- **Interprétation des classes** – Signification des classes identifiées
+- **Profils des classes** – Visualisation graphique des profils de réponse
+- **Probabilités conditionnelles** – Détail des réponses par classe et item
+
+## Conseils d'utilisation
+
+- Pour les débutants, commencez par simuler des données
+- Explorez les jeux de données d'exemple pour différents cas
+- Utilisez les guides d'interprétation dans chaque onglet
+- Consultez l'onglet **Aide** pour accéder à la documentation théorique sur la LCA
