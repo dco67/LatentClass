@@ -1,5 +1,19 @@
 # Probabilités postérieures et classification
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+ex <- charger("experiences", calculer_experiences)
+tab <- fil$table
+k3 <- fil$per_k[["3"]]
+ps <- k3$post
+av <- k3$avepp
+acc <- k3$acc
+bm <- fil$benchmark
+sep <- ex$separation
+```
+
 Une analyse de classes latentes estime des classes, mais elle ne place pas immédiatement chaque observation dans une case définitive. Après avoir estimé les proportions et les profils des classes, le modèle peut calculer, pour chaque observation, **à quel point son profil de réponses est compatible avec chacune des classes**.
 
 Cette information est exprimée par les probabilités postérieures d'appartenance. Elles permettent ensuite, si nécessaire, d'attribuer une classe unique à chaque observation. Mais cette attribution constitue une simplification : elle transforme une information probabiliste en décision catégorielle.
@@ -137,7 +151,7 @@ Si l'on attribue simplement « classe 1 » aux deux personnes, cette différence
 
 C'est pourquoi la classification ne doit jamais être interprétée sans tenir compte des probabilités qui l'ont produite.
 
-La @fig-onglet-predictions montre à quoi ressemble ce tableau dans l'application, pour un exemple réel à deux classes cette fois. La logique de lecture est identique, peu importe le nombre de classes : chaque ligne représente une observation, chaque colonne une probabilité postérieure, et la classe prédite correspond simplement à la probabilité la plus élevée. Comme il s'agit ici de données simulées, la colonne « Classe_Réelle » indique en plus la classe génératrice — une information qui n'existe jamais avec des données réelles et que nous retrouverons au chapitre 10.
+La @fig-onglet-predictions montre à quoi ressemble ce tableau dans l'application, pour le modèle à trois classes du fil rouge. La logique de lecture est identique, peu importe le nombre de classes : chaque ligne représente une observation, chaque colonne une probabilité postérieure, et la classe prédite correspond simplement à la probabilité la plus élevée. Comme il s'agit ici de données simulées, la colonne « Classe_Réelle » indique en plus la classe génératrice — une information qui n'existe jamais avec des données réelles et que nous retrouverons au chapitre 10. Remarquez que les numéros ne concordent pas : l'observation 2, attribuée à la classe estimée 2, a été générée par la classe 3. Les numéros des classes estimées sont arbitraires; le chapitre 10 montre comment les apparier aux classes génératrices.
 
 ![Probabilités postérieures et classe prédite pour quelques observations, dans l'onglet Prédictions de LatentClass. Comme les données sont simulées, la classe réelle génératrice apparaît aussi, à des fins pédagogiques.](images/chap7-onglet-predictions.png){#fig-onglet-predictions fig-align="center" width="90%"}
 
@@ -240,7 +254,21 @@ La moyenne peut être influencée par un groupe d'observations très incertaines
 
 Il est préférable de considérer ces résumés avec la proportion d'observations sous un seuil descriptif et, lorsque nécessaire, avec la distribution complète des probabilités maximales.
 
-La @fig-resume-predictions montre à quoi ressemble ce résumé dans l'application, pour un exemple réel — ici une moyenne de 0,807, une médiane de 0,785 et 28,8 % des observations sous le seuil de 0,70. On y voit aussi, en bas, une comparaison avec les classes réelles : puisque ce modèle sélectionné compte deux classes alors que les données ont été simulées avec trois, une exactitude globale simple ne peut pas être calculée directement, mais une matrice de correspondance brute reste disponible. Nous reviendrons en détail sur ce type de comparaison au chapitre 10.
+Pour le modèle à trois classes du fil rouge, la probabilité postérieure maximale a une moyenne de `r v(ps$mean, 3)` et une médiane de `r v(ps$median, 3)`; `r pct(ps$below70)` des observations restent sous le repère de 0,70. La classification est donc assez nette pour la majorité des observations, mais près d'une observation sur `r round(1 / ps$below70)` demeure ambiguë. La @fig-distribution-pmax montre la distribution complète de ces probabilités.
+
+```{r}
+#| label: fig-distribution-pmax
+#| fig-cap: "Distribution de la probabilité postérieure maximale des 1 000 observations du fil rouge (modèle à trois classes). Trait pointillé : repère de 0,70."
+#| fig-width: 7
+#| fig-height: 3.6
+ggplot(data.frame(p = ps$max), aes(p)) +
+  geom_histogram(binwidth = 0.025, boundary = 1, fill = "#2C6E91", colour = "white") +
+  geom_vline(xintercept = 0.70, linetype = "dashed") +
+  labs(x = "Probabilité postérieure maximale", y = "Nombre d'observations") +
+  theme_minimal(base_size = 14)
+```
+
+La @fig-resume-predictions montre ce même résumé dans l'application. Sous ce résumé, l'application compare aussi la classification aux classes réelles lorsque les données sont simulées; nous y reviendrons plus loin dans ce chapitre et au chapitre 10.
 
 ![Résumé statistique des prédictions dans LatentClass : qualité de la classification modale et comparaison avec les classes réelles (données simulées).](images/chap7-resume-predictions.png){#fig-resume-predictions fig-align="center" width="75%"}
 
@@ -306,9 +334,15 @@ Il faut donc toujours vérifier la définition exacte de la statistique fournie 
 
 ## L'entropie relative dans LatentClass
 
-LatentClass présente une mesure d'**entropie relative** parmi les statistiques techniques du modèle.
+LatentClass présente une mesure d'**entropie relative** dans le tableau de l'onglet **Ajustement du modèle**, dans la comparaison des solutions et parmi les statistiques techniques du modèle. Elle est définie comme suit [@ramaswamy1993] :
 
-Dans cette représentation, une valeur plus élevée correspond à une classification globalement plus nette, alors qu'une valeur plus faible signale davantage d'incertitude dans les probabilités postérieures.
+$$
+E_K = 1 - \frac{\sum_{i=1}^{N}\sum_{c=1}^{K} -p_{ic}\log(p_{ic})}{N\log K}.
+$$
+
+Le numérateur additionne l'incertitude individuelle de toutes les observations; le dénominateur correspond à l'incertitude maximale, atteinte lorsque chaque observation a la même probabilité $1/K$ pour toutes les classes. Une valeur proche de 1 correspond donc à une classification globalement nette, alors qu'une valeur proche de 0 signale des probabilités postérieures presque uniformes.
+
+Pour le fil rouge, l'entropie relative vaut `r v(tab$entropie[2], 3)` pour deux classes, `r v(tab$entropie[3], 3)` pour trois et `r v(tab$entropie[4], 3)` pour quatre. Ces valeurs modestes rappellent que les classes du fil rouge se chevauchent passablement.
 
 L'entropie relative fournit un résumé utile, mais elle ne doit pas devenir un critère unique de sélection du modèle.
 
@@ -333,6 +367,52 @@ Mais la troisième classe peut représenter une configuration substantielle impo
 À l'inverse, une solution à quatre classes pourrait avoir une bonne entropie tout en produisant une petite classe instable ou une détérioration importante du BIC.
 
 L'entropie doit donc être interprétée **avec** les autres propriétés de la solution.
+
+## Une entropie trop belle pour être vraie
+
+L'entropie est calculée à partir du modèle **estimé**. Or un modèle estimé s'ajuste en partie aux particularités de l'échantillon : il peut donc paraître plus net qu'il ne l'est réellement. La simulation permet de le vérifier, puisqu'on peut aussi calculer l'entropie avec les **vrais paramètres**, ce que LatentClass affiche dans **Infos de simulation** comme plafond de classification.
+
+```{r}
+#| label: tbl-entropie-separation
+#| tbl-cap: "Entropie et exactitude calculées avec les vrais paramètres (plafond) et avec le modèle à trois classes estimé, selon la séparation des classes (N = 1 000, six indicateurs binaires)."
+lab <- c(high = "Bien séparées", medium = "Moyennement", low = "Peu séparées")
+d <- data.frame(Séparation = lab[sep$separation],
+                `Entropie (vrais paramètres)` = v(sep$ent_true, 3),
+                `Entropie (modèle estimé)` = v(sep$ent_est, 3),
+                `Exactitude maximale` = pct(sep$acc_true),
+                `Exactitude obtenue` = pct(sep$acc_est),
+                `Classes retenues par le BIC` = sep$bic_best, check.names = FALSE)
+knitr::kable(d, align = "lrrrrc", row.names = FALSE)
+```
+
+Lorsque les classes sont bien séparées, les deux entropies sont proches et l'exactitude obtenue atteint presque le plafond. Lorsque les classes sont peu séparées, le contraste est frappant : avec les vrais paramètres, l'entropie n'est que de `r v(sep$ent_true[3], 2)`, mais le modèle estimé affiche `r v(sep$ent_est[3], 2)`. Le modèle à trois classes a « trouvé » des classes plus nettes que celles qui existent, en s'ajustant au bruit de l'échantillon, et son exactitude réelle n'est que de `r pct(sep$acc_est[3], 0)`. D'ailleurs, le BIC ne retient alors qu'**une** classe.
+
+Pour le fil rouge, l'entropie du modèle estimé (`r v(tab$entropie[3], 3)`) est très proche de celle calculée avec les vrais paramètres (`r v(bm$entropy, 3)`) : ici, la netteté apparente de la classification n'est pas surestimée. Avec des données réelles, ce contrôle est impossible; une entropie élevée obtenue avec un modèle fragile doit donc être accueillie avec prudence.
+
+## Les probabilités postérieures moyennes par classe
+
+L'entropie résume l'incertitude de **toutes** les classes en un seul nombre. Or une solution peut contenir des classes très nettes et une classe beaucoup plus floue. Pour le voir, on calcule, pour chaque classe modale, la **moyenne des probabilités postérieures** des observations qui y sont assignées (*average posterior probability*, AvePP). La diagonale de ce tableau indique à quel point les observations d'une classe y appartiennent nettement; les cellules hors diagonale montrent vers quelles autres classes l'incertitude se répartit.
+
+@nagin2005 propose deux repères : une AvePP d'au moins 0,70 pour chaque classe et une **cote de classification correcte** (OCC) d'au moins 5. L'OCC compare la netteté obtenue à celle qu'on obtiendrait en assignant les observations au hasard selon la taille des classes :
+
+$$
+OCC_c = \frac{AvePP_c / (1 - AvePP_c)}{\pi_c / (1 - \pi_c)}.
+$$
+
+```{r}
+#| label: tbl-avepp-fil-rouge
+#| tbl-cap: "Probabilités postérieures moyennes par classe modale et cote de classification correcte (OCC) pour le modèle à trois classes du fil rouge."
+d <- data.frame(`Classe modale` = paste("Classe", 1:3), n = av$n, check.names = FALSE)
+for (j in 1:3) d[[paste("Pr. moy. classe", j)]] <- v(av$avepp[, j], 3)
+d$OCC <- v(av$occ, 1)
+knitr::kable(d, align = "lrrrrr")
+```
+
+Les classes 1 et 2 atteignent les deux repères. La classe 3 a une OCC élevée (`r v(av$occ[3], 1)`), parce qu'elle est petite et qu'une assignation au hasard la reconnaîtrait rarement, mais son AvePP n'est que de `r v(av$diag[3], 2)`, sous le repère de 0,70 : en moyenne, les observations assignées à la classe 3 gardent une probabilité de `r v(av$avepp[3, 1], 2)` pour la classe 1 et de `r v(av$avepp[3, 2], 2)` pour la classe 2. Cette classe est réelle dans la simulation, mais elle est la plus difficile à reconnaître individuellement. Les deux repères ne disent donc pas la même chose : l'OCC mesure le gain par rapport au hasard, l'AvePP la netteté absolue.
+
+::: {.callout-note title="Dans LatentClass"}
+Le tableau **Probabilités postérieures moyennes par classe modale (AvePP)** figure dans l'onglet **Analyse > Prédictions**, sous le tableau des probabilités. Les classes qui n'atteignent pas l'un des deux repères y sont surlignées.
+:::
 
 ## Proportions estimées et effectifs modaux
 
@@ -484,21 +564,25 @@ Si la classe génératrice 1 correspond au profil estimé appelé classe 3, comp
 
 Il faut d'abord déterminer la permutation des étiquettes qui fait correspondre les profils estimés aux profils générateurs.
 
-LatentClass tient compte de cette permutation lorsque les données sont simulées et que le nombre de classes estimé correspond au nombre de classes génératrices.
+LatentClass tient compte de cette permutation lorsque les données sont simulées et que le nombre de classes estimé correspond au nombre de classes génératrices. Pour la matrice de classification, il retient l'appariement qui maximise le nombre de concordances entre classes modales et classes génératrices; pour la comparaison des profils, il apparie les classes dont les probabilités conditionnelles sont les plus proches.
 
 Cette correction ne « triche » pas en améliorant artificiellement le modèle. Elle reconnaît simplement que les numéros des classes sont arbitraires.
 
 ## Une matrice de classification
 
-Après correspondance des étiquettes, on peut résumer les résultats d'une simulation dans un tableau conceptuellement semblable à une matrice de classification.
+Après correspondance des étiquettes, on peut résumer les résultats d'une simulation dans une matrice de classification. Le @tbl-matrice-fil-rouge présente celle du fil rouge.
 
-| Classe génératrice | Classifiée 1 | Classifiée 2 | Classifiée 3 |
-|:---|---:|---:|---:|
-| 1 | 142 | 8 | 5 |
-| 2 | 12 | 116 | 17 |
-| 3 | 4 | 15 | 81 |
+```{r}
+#| label: tbl-matrice-fil-rouge
+#| tbl-cap: "Matrice de classification du fil rouge (modèle à trois classes) : classes génératrices en lignes, classes modales appariées en colonnes."
+m <- t(as.matrix(acc$table))
+d <- data.frame(`Classe génératrice` = paste("Classe", 1:3), check.names = FALSE)
+for (j in 1:3) d[[paste("Classée", j)]] <- m[, j]
+d$Total <- rowSums(m)
+knitr::kable(d, align = "lrrrr")
+```
 
-La diagonale contient les observations dont la classe modale correspond à la classe génératrice.
+La diagonale contient les observations dont la classe modale correspond à la classe génératrice : `r sum(diag(m))` sur `r nb(sum(m))`, soit une exactitude de `r pct(acc$accuracy)`. Ce résultat doit être comparé au plafond calculé avec les vrais paramètres, `r pct(bm$accuracy)` : même un modèle parfait se tromperait pour environ une observation sur cinq, parce que les classes se chevauchent. Le modèle estimé fait donc presque aussi bien que le meilleur classement possible.
 
 Les cellules hors diagonale montrent les confusions entre classes.
 
@@ -532,7 +616,9 @@ Examinez ensuite les résumés de l'incertitude : moyenne et médiane de la prob
 
 Enfin, interprétez les effectifs modaux comme ce qu'ils sont : le résultat d'une règle d'attribution. Ils ne remplacent pas les proportions de classes estimées par le modèle.
 
-Avec les données simulées, la comparaison aux classes génératrices ajoute une information exceptionnelle qui n'existe pas dans une analyse réelle.
+Consultez aussi le tableau des **probabilités postérieures moyennes par classe modale** (AvePP et OCC) : il montre quelles classes sont nettement reconnues et lesquelles se confondent avec d'autres.
+
+Avec les données simulées, la comparaison aux classes génératrices ajoute une information exceptionnelle qui n'existe pas dans une analyse réelle : matrice de classification, exactitude et, lorsque le nombre de classes correspond, comparaison des **profils générateurs et des profils estimés**, accompagnée d'un graphique où chaque probabilité estimée est placée en regard de la vraie valeur.
 
 ## Une grille de lecture de la classification
 
@@ -555,6 +641,10 @@ Je peux décrire à quel point les observations sont séparées entre les classe
 Je ne peux pas transformer une classe modale en appartenance certaine, ni interpréter une probabilité postérieure élevée comme une preuve externe que la classe constitue un groupe naturel réel.
 
 Cette grille devient particulièrement importante lorsque les classifications sont utilisées au-delà de la simple description du modèle.
+
+::: {.callout-important title="Trois objets, trois questions"}
+Une **probabilité conditionnelle de réponse** décrit comment un indicateur se comporte *dans une classe* (chapitre 6). Une **probabilité postérieure** mesure la compatibilité *d'une observation* avec chaque classe (ce chapitre). L'**entropie relative** résume la netteté de ces probabilités postérieures; elle n'est ni une mesure d'ajustement global ni une preuve de justesse des classifications. En simulation seulement, on peut confronter les affectations à une classe génératrice connue (chapitre 10).
+:::
 
 ## Erreurs fréquentes
 

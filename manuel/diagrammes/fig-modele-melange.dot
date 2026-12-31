@@ -1,0 +1,44 @@
+digraph {
+  graph [
+    layout = dot,
+    rankdir = TB,
+    nodesep = 0.55,
+    ranksep = 0.75,
+    fontname = "Arial",
+    splines = false
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 15,
+    margin = "0.2,0.14"
+  ]
+
+  edge [
+    arrowsize = 0.9,
+    penwidth = 1.2
+  ]
+
+  C1 [label = "Classe 1\nP(C=1) = π₁\nP(Yⱼ | C=1)", style="rounded,filled", fillcolor="#D6E9C6"]
+  C2 [label = "Classe 2\nP(C=2) = π₂\nP(Yⱼ | C=2)", style="rounded,filled", fillcolor="#D9EDF7"]
+  C3 [label = "Classe 3\nP(C=3) = π₃\nP(Yⱼ | C=3)", style="rounded,filled", fillcolor="#FCF4D9"]
+
+  D1 [label = "Profils de réponse\ntypiques de la classe 1", shape=ellipse]
+  D2 [label = "Profils de réponse\ntypiques de la classe 2", shape=ellipse]
+  D3 [label = "Profils de réponse\ntypiques de la classe 3", shape=ellipse]
+
+  M [label = "Distribution observée\ndans la population\n(mélange pondéré)", style="rounded,filled", fillcolor="#F2DEDE", width=2.4]
+
+  C1 -> D1
+  C2 -> D2
+  C3 -> D3
+
+  D1 -> M
+  D2 -> M
+  D3 -> M
+
+  { rank = same; C1; C2; C3 }
+  { rank = same; D1; D2; D3 }
+}

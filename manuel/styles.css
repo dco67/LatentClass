@@ -1,0 +1,12 @@
+/* LatentClass : ajustements de lecture HTML uniquement. */
+:root { --lca-line: #dfe6ea; --lca-ink: #18334b; }
+main.content .quarto-figure { margin-block: 1.5rem 1.8rem; }
+main.content .quarto-figure img { max-width: 100%; height: auto; }
+main.content .quarto-figure figcaption { color: #536477; line-height: 1.5; font-size: 0.92rem; }
+main.content table { margin-block: 1.1rem 1.5rem; }
+main.content table th { vertical-align: bottom; }
+main.content table td { vertical-align: top; }
+main.content blockquote { border-left: 3px solid #5a8aa6; padding-left: 1rem; }
+@media print {
+  main.content .quarto-figure { break-inside: avoid; }
+}

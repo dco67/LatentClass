@@ -1,5 +1,15 @@
 # Découvrir l'analyse de classes latentes
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+tab <- fil$table
+m3 <- fil$models[["3"]]
+Ps <- sort(m3$P, decreasing = TRUE)
+best <- function(cn) { adm <- which(tab$converge & tab$ddl >= 0); tab$K[adm][which.min(tab[[cn]][adm])] }
+```
+
 L'analyse de classes latentes, ou **LCA** pour *Latent Class Analysis*, est une méthode destinée à décrire l'hétérogénéité d'une population lorsque cette hétérogénéité n'est pas directement observée. Introduite par @goodman1974 comme extension de l'analyse de structure latente, elle est aujourd'hui présentée en détail dans des ouvrages de référence comme @mccutcheon1987 et @collins2010. Elle part d'un ensemble de réponses catégorielles et cherche à déterminer si ces réponses peuvent être représentées par un petit nombre de profils latents distincts.
 
 L'idée est simple à formuler, mais elle a des conséquences importantes. Deux personnes peuvent présenter des réponses différentes à plusieurs questions tout en appartenant à un même profil général. À l'inverse, deux personnes qui obtiennent un même score total peuvent avoir répondu de façons très différentes et correspondre à des profils latents distincts. La LCA ne cherche donc pas seulement à résumer les réponses. Elle cherche à représenter **des configurations de réponses** au moyen d'une variable catégorielle qui n'est pas directement mesurée.
@@ -18,76 +28,8 @@ Une LCA pourrait mettre en évidence, par exemple, un profil généralement favo
 
 C'est précisément ce qui distingue la LCA d'une classification déjà observée. Si les individus sont répartis dans des catégories connues comme « programme A », « programme B » et « programme C », ces catégories sont des variables observées. En LCA, la variable de classe est **latente** : elle est introduite comme une explication possible des régularités observées dans les réponses.
 
-```{dot}
-//| label: fig-latente-vs-observee
-//| fig-cap: "Une variable de groupement observée, à gauche, et une variable de classe latente, à droite."
-//| fig-align: center
-//| echo: false
-
-digraph {
-  graph [
-    layout = dot,
-    rankdir = TB,
-    nodesep = 0.6,
-    ranksep = 0.7,
-    fontname = "Arial",
-    splines = false
-  ]
-
-  node [
-    shape = box,
-    style = "rounded",
-    fontname = "Arial",
-    fontsize = 16,
-    margin = "0.22,0.16"
-  ]
-
-  edge [
-    arrowsize = 0.9,
-    penwidth = 1.2
-  ]
-
-  subgraph cluster_observee {
-    label = "Variable de groupement observée"
-    fontname = "Arial"
-    fontsize = 15
-    style = "rounded"
-    color = "#666666"
-    margin = 20
-
-    G [label = "Programme\nA / B / C\n(directement mesuré)", style="rounded,filled", fillcolor="#E8E8E8"]
-    P1 [label = "Personne 1"]
-    P2 [label = "Personne 2"]
-    P3 [label = "Personne 3"]
-
-    G -> P1 [dir=none, style=dashed]
-    G -> P2 [dir=none, style=dashed]
-    G -> P3 [dir=none, style=dashed]
-    { rank = same; P1; P2; P3 }
-  }
-
-  subgraph cluster_latente {
-    label = "Variable de classe latente"
-    fontname = "Arial"
-    fontsize = 15
-    style = "rounded"
-    color = "#666666"
-    margin = 20
-
-    C [label = "C\n(classe latente,\nnon observée)", style="rounded,filled", fillcolor="#D6E9C6"]
-    Y1 [label = "Y1"]
-    Y2 [label = "Y2"]
-    Y3 [label = "Y3"]
-    Y4 [label = "Y4"]
-
-    C -> Y1
-    C -> Y2
-    C -> Y3
-    C -> Y4
-    { rank = same; Y1; Y2; Y3; Y4 }
-  }
-}
-```
+<!-- Diagramme : source dans diagrammes/fig-latente-vs-observee.dot, image produite par « dot -Tpng -Gdpi=200 » -->
+![Une variable de groupement observée, à gauche, et une variable de classe latente, à droite.](images/fig-latente-vs-observee.png){#fig-latente-vs-observee fig-align="center" width="95%"}
 
 
 ## Ce que la LCA cherche à représenter
@@ -135,61 +77,8 @@ Imaginons quatre questions portant sur des attitudes envers une institution. Les
 
 La LCA propose une explication particulière de cette association : les relations observées entre les indicateurs peuvent, au moins en partie, être attribuées au fait que la population contient différentes classes latentes. Une fois que l'on tient compte de la classe à laquelle une personne appartient, les réponses aux indicateurs devraient être beaucoup moins liées entre elles.
 
-```{dot}
-//| label: fig-melange-heterogeneite
-//| fig-cap: "Une population globale où les indicateurs sont associés se décompose en classes où ils deviennent approximativement indépendants."
-//| fig-align: center
-//| echo: false
-
-digraph {
-  graph [
-    layout = dot,
-    rankdir = LR,
-    nodesep = 0.5,
-    ranksep = 0.9,
-    fontname = "Arial",
-    splines = false
-  ]
-
-  node [
-    shape = box,
-    style = "rounded",
-    fontname = "Arial",
-    fontsize = 15,
-    margin = "0.2,0.14"
-  ]
-
-  edge [
-    arrowsize = 0.9,
-    penwidth = 1.2
-  ]
-
-  Pop [label = "Population globale\nY1 et Y2 associés", style="rounded,filled", fillcolor="#F2DEDE", width=2, height=1]
-
-  subgraph cluster_c1 {
-    label = "Classe 1"
-    fontname = "Arial"
-    fontsize = 14
-    style = "rounded"
-    color = "#666666"
-
-    A1 [label = "Y1 : élevé\nY2 : élevé\n(indépendants ici)", style="rounded,filled", fillcolor="#D6E9C6"]
-  }
-
-  subgraph cluster_c2 {
-    label = "Classe 2"
-    fontname = "Arial"
-    fontsize = 14
-    style = "rounded"
-    color = "#666666"
-
-    A2 [label = "Y1 : faible\nY2 : faible\n(indépendants ici)", style="rounded,filled", fillcolor="#D9EDF7"]
-  }
-
-  Pop -> A1
-  Pop -> A2
-}
-```
+<!-- Diagramme : source dans diagrammes/fig-melange-heterogeneite.dot, image produite par « dot -Tpng -Gdpi=200 » -->
+![Une population globale où les indicateurs sont associés se décompose en classes où ils deviennent approximativement indépendants.](images/fig-melange-heterogeneite.png){#fig-melange-heterogeneite fig-align="center" width="70%"}
 
 Cette idée conduit au postulat le plus caractéristique de la méthode : **l'indépendance locale**.
 
@@ -252,6 +141,8 @@ La démarche consiste généralement à ajuster plusieurs modèles, puis à les 
 Aucun de ces résultats ne doit cependant être interprété comme un détecteur automatique de la « vraie » solution. Un modèle peut avoir un meilleur BIC tout en produisant une classe très petite ou difficile à interpréter. Une solution plus complexe peut améliorer l'ajustement mais introduire des profils instables. À l'inverse, une solution légèrement moins favorable selon un indice peut être plus cohérente, plus stable et plus utile scientifiquement.
 
 Le choix du nombre de classes doit donc combiner plusieurs formes d'information : ajustement, parcimonie, stabilité numérique, taille des classes, qualité de séparation et interprétabilité.
+
+Le fil rouge de ce manuel en donne un premier exemple. Les données y ont été simulées avec `r fil$settings$K` classes; on connaît donc la « bonne réponse ». Pourtant, les critères ne parlent pas d'une seule voix : le BIC préfère la solution à `r best("BIC")` classes, alors que le CAIC, plus sévère, préfère celle à `r best("CAIC")` classes. Même lorsque la structure existe vraiment, les données n'en apportent pas toujours une preuve écrasante.
 
 ## Une classe latente n'est pas nécessairement un groupe « réel »
 
@@ -324,7 +215,9 @@ Cette distinction entre **ce que le modèle décrit** et **ce qu'on pourrait êt
 
 Dans l'application **LatentClass**, le parcours d'analyse permet d'aller de la préparation des indicateurs jusqu'à l'interprétation d'une solution. On peut ajuster plusieurs modèles comportant différents nombres de classes, comparer leur ajustement, examiner les proportions de classes et les probabilités conditionnelles, étudier les probabilités postérieures et la classification modale, puis évaluer l'incertitude de classification.
 
-L'application permet également d'examiner l'indépendance locale à l'aide de diagnostics résiduels et, lorsque des covariables sont disponibles, d'étudier leur association avec les classes au moyen d'une approche en trois étapes. Avec des données simulées, il devient en plus possible de comparer les classes qui ont réellement servi à générer les données aux classes estimées par le modèle.
+L'application permet également d'examiner l'indépendance locale à l'aide de diagnostics résiduels (résidus des patrons de réponse et résidus bivariés) et, lorsque des covariables sont disponibles, d'étudier leur association avec les classes au moyen d'une approche en trois étapes, comparée à l'approche naïve qui ignore l'incertitude de classification. Avec des données simulées, il devient en plus possible de comparer les classes et les profils qui ont réellement servi à générer les données aux classes et aux profils estimés par le modèle, et de connaître le meilleur classement qu'un modèle parfait pourrait atteindre.
+
+À titre d'aperçu, la solution à trois classes du fil rouge attribue environ `r pct(Ps[1], 0)`, `r pct(Ps[2], 0)` et `r pct(Ps[3], 0)` de la population à ses trois classes. Une observation typique y reçoit une probabilité d'appartenance maximale moyenne de `r v(fil$per_k[["3"]]$post$mean)` : la plupart des observations sont attribuées assez nettement, mais pas toutes. Ces résultats seront examinés en détail dans les chapitres suivants.
 
 ::: {.callout-note title="Dans LatentClass"}
 Les différentes sorties ne répondent pas toutes à la même question. Les probabilités conditionnelles servent surtout à **décrire les classes**; les probabilités postérieures servent surtout à **caractériser l'incertitude d'appartenance des observations**; les indices d'ajustement servent à **comparer des modèles**; les diagnostics d'indépendance locale servent à **évaluer une hypothèse du modèle**.
@@ -365,6 +258,10 @@ Son postulat central est l'indépendance locale : conditionnellement à la class
 Enfin, les classes latentes sont des constructions statistiques. Elles peuvent être extrêmement utiles pour résumer et comprendre des configurations de réponses, mais elles ne doivent jamais être automatiquement assimilées à des groupes naturels ou à des causes.
 
 Le prochain chapitre développera le mécanisme probabiliste qui produit ces résultats. Nous verrons comment les probabilités de classes et les probabilités conditionnelles se combinent pour définir formellement un modèle de classes latentes.
+
+::: {.callout-note title="Repères pour la suite"}
+Le chapitre 2 formalise les proportions de classe et les probabilités conditionnelles que nous venons d'introduire. La question de leur **estimation** sera traitée au chapitre 4; celle de leur **interprétation** au chapitre 6. Cette séparation entre *définir*, *estimer* et *interpréter* évite d'attribuer un sens substantiel à un paramètre avant même de savoir comment le modèle a été ajusté.
+:::
 
 ## Vérifiez votre compréhension
 

@@ -10,10 +10,24 @@
 
 # Préface {.unnumbered}
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+fr <- fil$settings
+```
 
 L'analyse de classes latentes, souvent désignée par l'acronyme **LCA** (*Latent Class Analysis*), est une méthode de modélisation qui cherche à représenter l'hétérogénéité d'une population au moyen d'une variable catégorielle non directement observée. À partir de plusieurs indicateurs catégoriels, elle permet d'estimer des profils de réponse distincts et d'évaluer avec quelle probabilité chaque observation peut être associée à ces profils.
 
 Ce manuel accompagne l'application **LatentClass**. Son objectif n'est toutefois pas de fournir une simple description des commandes de l'application. Il vise surtout à développer une compréhension progressive du raisonnement statistique propre à l'analyse de classes latentes : comment le modèle représente les données, comment les classes sont estimées, comment choisir leur nombre, comment interpréter leurs profils et comment évaluer les limites d'une solution.
+
+::: {.callout-note title="🖥️ Ouvrir l'application"}
+L'application LatentClass s'ouvre dans un navigateur, sans installation :
+
+**<https://shiny.dcstats.org/LatentClass/>**
+
+Gardez-la ouverte dans un second onglet ou une seconde fenêtre pendant la lecture : chaque chapitre comporte des encadrés **Dans LatentClass** qui renvoient à un onglet précis de l'application.
+:::
 
 ## Une démarche probabiliste
 
@@ -27,7 +41,31 @@ La progression suivra le raisonnement d'une analyse complète. Nous commencerons
 
 Une fois une solution retenue, nous apprendrons à interpréter les probabilités des classes et les probabilités conditionnelles de réponse, à examiner les probabilités postérieures et l'incertitude de classification, puis à évaluer l'hypothèse d'indépendance locale. Nous verrons également comment étudier l'association entre des covariables et les classes à l'aide d'une approche en trois étapes.
 
+LatentClass propose deux graines aléatoires distinctes : une pour **simuler les données**, une pour **estimer les modèles**. Leurs rôles seront expliqués dans les chapitres 3, 4 et 11. Conserver ces graines permet de reproduire une expérience dans un environnement logiciel identique; cela ne prouve ni la stabilité statistique d'une solution ni sa validité substantielle.
+
 La simulation jouera un rôle particulier. Avec des données réelles, les classes latentes ne sont jamais directement connues. Avec des données simulées, la structure ayant généré les observations est connue, ce qui permet de comparer la « vérité » génératrice aux classes estimées et à la classification produite par le modèle. Cette comparaison permet notamment de comprendre le *label switching* et les limites d'une interprétation trop littérale des classes.
+
+## Un fil rouge : la même simulation du début à la fin
+
+Pour que les explications portent sur des résultats réels plutôt que sur des nombres inventés, le manuel suit d'un chapitre à l'autre **une même simulation**, produite et analysée avec les réglages suivants de LatentClass.
+
+| Onglet | Réglage | Valeur |
+|:---|:---|:---|
+| Données > Simuler | N | `r nb(fr$N)` |
+| | Nombre d'items (catégories par item) | `r fr$J` (`r fr$C`) |
+| | Nombre de classes latentes | `r fr$K` |
+| | Nombre de covariables | `r fr$n_cov` |
+| | Données manquantes | `r fr$pct_missing` % |
+| | Séparation des classes | Aléatoire |
+| | Graine de simulation | `r fr$seed_sim` |
+| Analyse | Nombre maximum de classes | `r fr$K_max` |
+| | Départs aléatoires | `r fr$n_starts` |
+| | Itérations maximales | `r nb(fr$max_iter)` |
+| | Graine de l'estimation | `r fr$seed_est` |
+
+: Réglages du fil rouge {#tbl-fil-rouge}
+
+Tous les nombres attribués à ce fil rouge sont **calculés par le moteur de l'application** au moment de la compilation du manuel. Avec ces réglages, vous devriez obtenir les mêmes valeurs dans LatentClass, à condition que les versions de R et de poLCA soient les mêmes. De petits écarts sont possibles avec d'autres versions; l'interprétation, elle, ne change pas.
 
 ## Une lecture liée à LatentClass
 
@@ -51,6 +89,19 @@ Une table **« Erreurs fréquentes »**, placée avant le résumé de chaque cha
 
 Une section **« Vérifiez votre compréhension »**, en toute fin de chapitre, propose une série de questions courtes dont la réponse est repliée sous l'énoncé : essayez d'y répondre par vous-même avant de la révéler.
 
+## Une même analyse, trois critères de jugement
+
+Il est tentant de parler globalement de « qualité » d'une solution. Ce manuel distingue au contraire trois questions, qui ne se résolvent pas avec les mêmes résultats.
+
+| Question | Ce que l'on examine | Ce qui ne s'ensuit pas automatiquement |
+|:---|:---|:---|
+| **Le modèle représente-t-il convenablement les données?** | Convergence, identification, critères d'information, comparaisons de modèles et diagnostics d'ajustement | Qu'il existe des groupes naturels dans la population |
+| **Les observations sont-elles classifiées avec netteté?** | Probabilités postérieures, entropie relative, ambiguïtés et effectifs modaux | Que les classes attribuées soient connues sans erreur |
+| **La solution est-elle interprétable et utile?** | Profils de réponse, cohérence avec la question de recherche, diagnostics locaux et analyses de sensibilité | Que les noms proposés pour les classes soient des diagnostics ou des causes |
+
+Ces trois questions structurent les chapitres 4 à 9 et reviennent ensemble au chapitre 11. Une valeur favorable sur un plan ne compense pas automatiquement une faiblesse sur un autre.
+
+
 ## Organisation prévue
 
 | # | Chapitre | Ce qu'il couvre |
@@ -59,13 +110,17 @@ Une section **« Vérifiez votre compréhension »**, en toute fin de chapitre, 
 | 2 | Comprendre le modèle de classes latentes | Probabilités de classes, probabilités conditionnelles, modèle de mélange |
 | 3 | Simuler et préparer les données | Structure des données, indicateurs vs covariables, simulation dans LatentClass |
 | 4 | Estimer un modèle de classes latentes | Vraisemblance, algorithme EM, convergence, maxima locaux, degrés de liberté |
-| 5 | Choisir le nombre de classes | Critères d'information, LMR, BLRT, diagramme d'évolution des classes |
+| 5 | Choisir le nombre de classes | Critères d'information (AIC, BIC, saBIC, CAIC, AIC3), LMR approché, BLRT, diagramme d'évolution des classes |
 | 6 | Comprendre et interpréter les classes | Lecture des profils, nommage prudent des classes |
-| 7 | Probabilités postérieures et classification | Classification modale, incertitude, entropie |
-| 8 | Évaluer l'indépendance locale et l'ajustement | Résidus de profils, associations résiduelles bivariées |
-| 9 | Relier des covariables aux classes | Approche en trois étapes, interprétation des coefficients |
+| 7 | Probabilités postérieures et classification | Classification modale, incertitude, entropie, probabilités postérieures moyennes |
+| 8 | Évaluer l'indépendance locale et l'ajustement | Résidus des patrons de réponse, résidus bivariés (BVR) |
+| 9 | Relier des covariables aux classes | Approche naïve et approche en trois étapes, rapports de cotes |
 | 10 | Apprendre avec une simulation | Classe génératrice vs estimée vs modale, label switching, récupération |
 | 11 | Analyse complète avec LatentClass | Parcours reproductible de bout en bout, de la question à la conclusion |
 |  | Glossaire | Définitions des principaux termes techniques utilisés dans le manuel |
 
 Un glossaire réunira enfin les principaux termes techniques utilisés dans le manuel, et une bibliographie permettra d'approfondir les fondements méthodologiques de l'analyse de classes latentes.
+
+::: {.callout-note title="Comment lire les illustrations"}
+Les captures d'écran ont été produites avec la version actuelle de LatentClass, à partir du fil rouge (@tbl-fil-rouge), sauf les deux diagrammes d'évolution des classes du chapitre 5, qui proviennent de deux autres simulations décrites dans ce chapitre. Les nombres cités dans le texte proviennent du même calcul. Lorsque vous modifiez un réglage ou une graine, vos résultats changent : c'est normal, et c'est souvent l'occasion d'une bonne question. Distinguez toujours les résultats du fil rouge de ceux que produit votre propre session.
+:::

@@ -1,0 +1,34 @@
+digraph {
+  graph [
+    layout = dot,
+    rankdir = LR,
+    nodesep = 0.6,
+    ranksep = 0.9,
+    fontname = "Arial",
+    splines = false
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 15,
+    margin = "0.2,0.14"
+  ]
+
+  edge [
+    arrowsize = 1.0,
+    penwidth = 1.4
+  ]
+
+  E1 [label = "Données observées", style="rounded,filled", fillcolor="#D9EDF7"]
+  E2 [label = "Paramètres estimés", style="rounded,filled", fillcolor="#D9EDF7"]
+  E1 -> E2 [label = "  Estimation", fontname="Arial", fontsize=13]
+
+  S1 [label = "Paramètres fixés", style="rounded,filled", fillcolor="#D6E9C6"]
+  S2 [label = "Données générées", style="rounded,filled", fillcolor="#D6E9C6"]
+  S1 -> S2 [label = "  Simulation", fontname="Arial", fontsize=13]
+
+  { rank = same; E1; S1 }
+  { rank = same; E2; S2 }
+}

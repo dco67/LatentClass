@@ -10,11 +10,23 @@ Ce glossaire rassemble les principaux termes utilisés dans le manuel. Les défi
 
 ### AIC3
 
-Variante d'un critère d'information utilisant une pénalité de complexité différente de celle de l'AIC classique. Comme les autres critères d'information, il sert à comparer des solutions concurrentes plutôt qu'à fournir une preuve qu'un nombre particulier de classes est « vrai ». N'est pas actuellement calculé par LatentClass.
+Variante de l'AIC dont la pénalité vaut trois fois le nombre de paramètres : $AIC3=-2LL+3p$. Sa sévérité se situe entre celle de l'AIC et celle du BIC. Comme les autres critères d'information, il sert à comparer des solutions concurrentes plutôt qu'à prouver qu'un nombre particulier de classes est « vrai ». LatentClass l'affiche dans le tableau d'ajustement.
+
+### Approche naïve
+
+Analyse des covariables qui attribue d'abord chaque observation à sa classe modale, puis traite cette classe comme une variable observée sans erreur. Elle ignore l'incertitude de classification : ses coefficients sont généralement tirés vers zéro (voir **Atténuation**) et ses erreurs-types sont trop petites. LatentClass la présente seulement comme point de comparaison avec l'estimation en trois étapes.
 
 ### Association résiduelle bivariée
 
-Association qui demeure entre deux indicateurs après prise en compte de la structure de classes latentes. Une association résiduelle importante peut signaler que les classes n'expliquent pas entièrement la relation entre ces deux indicateurs et attirer l'attention sur une possible violation de l'indépendance locale.
+Association qui demeure entre deux indicateurs après prise en compte de la structure de classes latentes. Une association résiduelle importante peut signaler que les classes n'expliquent pas entièrement la relation entre ces deux indicateurs et attirer l'attention sur une possible violation de l'indépendance locale. Dans LatentClass, elle est mesurée par le résidu bivarié (voir **BVR**).
+
+### Atténuation
+
+Biais d'un coefficient vers zéro causé par des erreurs de classification. Lorsque les classes modales mélangent des observations de plusieurs classes réelles, leurs différences sur une covariable sont diluées. L'atténuation est d'autant plus forte que la séparation des classes est faible.
+
+### AvePP
+
+**Probabilité postérieure moyenne par classe modale** (*average posterior probability*). Pour les observations attribuées à une classe, moyenne de leurs probabilités postérieures d'appartenir à cette classe. Une valeur d'au moins 0,70 est habituellement jugée satisfaisante [@nagin2005]. LatentClass la présente dans l'onglet **Prédictions**, avec l'OCC.
 
 ## B
 
@@ -26,11 +38,15 @@ Association qui demeure entre deux indicateurs après prise en compte de la stru
 
 **Bootstrap Likelihood Ratio Test**. Test comparant deux solutions adjacentes, par exemple un modèle à $K-1$ classes et un modèle à $K$ classes, à l'aide de réplications bootstrap. Une valeur de $p$ faible fournit un argument en faveur de la solution plus complexe relativement à la solution plus simple. Son calcul peut être coûteux et son résultat ne doit pas déterminer seul le nombre de classes.
 
+### BVR
+
+**Résidu bivarié** (*bivariate residual*). Pour une paire d'indicateurs, statistique $X^2$ de Pearson comparant le tableau croisé observé et le tableau attendu sous le modèle, divisée par ses degrés de liberté [@magidson2004]. Une valeur supérieure à 3,84 attire l'attention sur une association résiduelle possible. Ce repère est approximatif : il sert surtout à classer les paires.
+
 ## C
 
 ### CAIC
 
-**Consistent Akaike Information Criterion**. Critère d'information ajoutant une pénalité de complexité plus forte que certains critères classiques. Il peut être utilisé comme information complémentaire lors de la comparaison du nombre de classes. N'est pas actuellement calculé par LatentClass.
+**Consistent Akaike Information Criterion**. Critère d'information dont la pénalité est un peu plus forte que celle du BIC : $CAIC=-2LL+p(\ln N+1)$ [@bozdogan1987]. Il tend donc à préférer des solutions plus simples. LatentClass l'affiche dans le tableau d'ajustement.
 
 ### Catégorie de réponse
 
@@ -66,6 +82,10 @@ Elle est utile pour résumer la classification, mais ne transforme pas la classe
 
 Situation où l'algorithme d'estimation satisfait son critère d'arrêt et cesse de modifier substantiellement les paramètres. La convergence indique qu'une solution numérique a été atteinte; elle ne garantit pas que cette solution correspond au maximum global de vraisemblance ni qu'elle constitue un bon modèle substantiel.
 
+### Cote de classification correcte (OCC)
+
+*Odds of correct classification*. Pour une classe, rapport entre la cote de son AvePP et la cote de sa proportion estimée : elle compare la netteté de la classification à ce que donnerait une attribution au hasard selon la taille des classes. Une valeur d'au moins 5 est habituellement jugée satisfaisante [@nagin2005].
+
 ### Covariable
 
 Variable externe reliée aux classes sans servir nécessairement à les définir. Dans l'approche en trois étapes utilisée par LatentClass, les classes sont d'abord estimées à partir des indicateurs, puis les covariables sont associées aux classes en tenant compte de l'incertitude de classification.
@@ -84,6 +104,10 @@ Ensemble de valeurs initiales utilisé pour commencer l'optimisation numérique.
 
 Représentation graphique (diagramme de Sankey) montrant comment la classification modale se transforme lorsqu'on passe d'une solution à $K-1$ classes à une solution à $K$ classes. Il aide à distinguer une subdivision relativement locale d'une classe existante d'une réorganisation plus large de la partition, mais ne fournit ni valeur de $p$ ni critère d'information : il demeure un outil exploratoire, à interpréter conjointement avec les tests de comparaison et les probabilités postérieures.
 
+### Données manquantes au hasard (MAR)
+
+*Missing at random*. Hypothèse selon laquelle la probabilité qu'une réponse manque peut dépendre des réponses observées, mais pas de la réponse manquante elle-même une fois celles-ci prises en compte. Sous cette hypothèse, l'estimation par maximum de vraisemblance utilisée par LatentClass, qui conserve toutes les réponses disponibles de chaque observation, reste valide [@little2019].
+
 ## E
 
 ### Entropie
@@ -100,7 +124,13 @@ En simulation, discordance entre la classe génératrice d'une observation et sa
 
 ### Estimation en trois étapes
 
-Procédure permettant d'étudier des covariables ou des variables externes après l'estimation de la structure de classes, tout en tenant compte de l'incertitude de classification. Dans LatentClass, cette analyse est réalisée à l'aide de `tseLCA::three_step()`.
+Procédure permettant d'étudier des covariables ou des variables externes après l'estimation de la structure de classes, tout en tenant compte de l'incertitude de classification. Elle estime d'abord les classes à partir des indicateurs, puis la matrice des erreurs de classification, et enfin la régression multinomiale corrigée pour ces erreurs [@vermunt2010]. Les erreurs standard peuvent en outre être corrigées pour l'incertitude de la première étape. Dans LatentClass, cette analyse est réalisée à l'aide de `tseLCA::three_step()`.
+
+## G
+
+### Graine
+
+Nombre qui initialise le générateur de nombres aléatoires. LatentClass en utilise deux : la **graine de simulation**, qui permet de reproduire des données simulées, et la **graine de l'estimation**, qui permet de reproduire les départs aléatoires. Une même graine ne garantit pas des résultats identiques avec des versions logicielles différentes.
 
 ## I
 
@@ -136,13 +166,17 @@ Permutation arbitraire des numéros ou étiquettes de classes entre deux solutio
 
 ### LMR
 
-Test de **Lo-Mendell-Rubin** servant à comparer deux solutions comportant des nombres adjacents de classes. Il cherche à déterminer si l'ajout d'une classe améliore suffisamment le modèle relativement à la solution plus simple. Comme les autres tests de sélection, il doit être interprété avec les critères d'information et la qualité substantielle de la solution.
+Test de **Lo-Mendell-Rubin** servant à comparer deux solutions comportant des nombres adjacents de classes. Il cherche à déterminer si l'ajout d'une classe améliore suffisamment le modèle relativement à la solution plus simple. LatentClass en calcule une **version approchée**, qui corrige le rapport de vraisemblance et le compare à une loi du khi-deux; ses valeurs de $p$ sont indicatives, et le BLRT est préférable lorsqu'une conclusion en dépend. Comme les autres tests de sélection, il doit être interprété avec les critères d'information et la qualité substantielle de la solution.
 
 ### Log-vraisemblance
 
 Logarithme de la vraisemblance du modèle. Une valeur plus élevée, c'est-à-dire moins négative lorsque les valeurs sont négatives, correspond à un meilleur ajustement brut aux données. Comme la log-vraisemblance s'améliore généralement lorsque l'on ajoute des paramètres, elle ne suffit pas à choisir le nombre de classes.
 
 ## M
+
+### Matrice des erreurs de classification
+
+Tableau donnant, pour chaque classe latente, la probabilité qu'une observation de cette classe soit attribuée à chacune des classes modales. Elle est estimée à partir des probabilités postérieures et sert à corriger l'analyse des covariables dans l'approche en trois étapes.
 
 ### Maximum de vraisemblance
 
@@ -165,6 +199,10 @@ Distribution obtenue en combinant plusieurs composantes. En LCA, chaque classe c
 ### Pattern de réponse
 
 Combinaison particulière de catégories observées sur l'ensemble des indicateurs. Avec quatre indicateurs binaires, un pattern pourrait par exemple être $(1,1,0,1)$.
+
+### Plafond de classification
+
+Dans une simulation, exactitude (et entropie) qu'obtiendrait une classification fondée sur les vrais paramètres générateurs. Aucun modèle estimé ne peut faire mieux en moyenne : l'écart entre 100 % et ce plafond mesure l'erreur de classification irréductible. LatentClass l'affiche dans l'onglet **Infos de simulation**.
 
 ### Prédicteur
 
@@ -206,27 +244,31 @@ Ensemble des probabilités conditionnelles de réponse caractérisant une classe
 
 ## R
 
+### R² d'entropie
+
+Mesure de séparation des classes rapportée par `tseLCA` dans l'onglet **Covariables**. Analogue à l'entropie relative, elle tient compte des covariables du modèle d'étape 3.
+
 ### Rapport de chances
 
-Exponentielle d'un coefficient de régression logistique. Dans une analyse de covariables associées aux classes, il exprime comment une variation de la covariable est associée aux chances relatives d'appartenir à une classe plutôt qu'à la classe de référence.
+Exponentielle d'un coefficient de régression logistique, aussi appelée **rapport de cotes** (le terme utilisé par LatentClass). Dans une analyse de covariables associées aux classes, il exprime comment une variation d'une unité de la covariable multiplie la cote d'appartenir à une classe plutôt qu'à la classe de référence.
 
 ### Résidu de pattern
 
-Écart entre la fréquence observée d'un pattern de réponse et la fréquence attendue sous le modèle. Les résidus standardisés importants attirent l'attention sur des configurations de réponses que le modèle reproduit imparfaitement.
+Écart entre la fréquence observée d'un pattern de réponse et la fréquence attendue sous le modèle. LatentClass utilise le résidu de Pearson, $z=(O-E)/\sqrt{E}$. Les résidus importants ($|z|>1{,}96$) attirent l'attention sur des configurations de réponses que le modèle reproduit imparfaitement. Ils ne sont informatifs que si le nombre de profils possibles reste modeste par rapport à la taille de l'échantillon.
 
 ## S
 
 ### saBIC
 
-**Sample-size Adjusted BIC**. Variante du BIC dont la pénalité est ajustée en fonction de la taille d'échantillon. Il constitue un critère complémentaire pour comparer des solutions comportant différents nombres de classes. N'est pas actuellement calculé par LatentClass.
+**Sample-size Adjusted BIC**. Variante du BIC dont la pénalité est réduite par un ajustement à la taille d'échantillon : $saBIC=-2LL+p\ln\left(\frac{N+2}{24}\right)$ [@sclove1987]. Sa sévérité se situe entre celle de l'AIC et celle du BIC. LatentClass l'affiche dans le tableau d'ajustement.
 
 ### Séparation des classes
 
-Degré auquel les profils des classes permettent de distinguer les observations. Des classes très séparées produisent généralement des probabilités postérieures plus concentrées et une classification plus nette; des classes qui se chevauchent entraînent davantage d'incertitude.
+Degré auquel les profils des classes permettent de distinguer les observations. Des classes très séparées produisent généralement des probabilités postérieures plus concentrées et une classification plus nette; des classes qui se chevauchent entraînent davantage d'incertitude. Dans le simulateur de LatentClass, le réglage **Séparation des classes** (élevée, moyenne, faible ou aléatoire) fixe la force des différences entre les profils générateurs.
 
 ### Solution admissible
 
-Solution pouvant raisonnablement entrer dans la comparaison des modèles compte tenu de sa structure et de son estimation. Dans LatentClass, les solutions à degrés de liberté négatifs sont notamment exclues de la sélection automatique par le BIC.
+Solution pouvant raisonnablement entrer dans la comparaison des modèles compte tenu de sa structure et de son estimation. Dans LatentClass, les solutions à degrés de liberté négatifs et celles qui n'ont pas convergé dans la limite d'itérations sont exclues de la sélection automatique par le BIC.
 
 ### Solution saturée
 

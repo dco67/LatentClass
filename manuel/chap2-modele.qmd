@@ -1,5 +1,16 @@
 # Comprendre le modèle de classes latentes
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+m3 <- fil$models[["3"]]
+N <- m3$N
+pc <- m3$predcell[order(-m3$predcell$observed), ]
+pat <- unlist(pc[1, fil$sim$vars])
+contrib <- sapply(1:3, function(k) m3$P[k] * prod(sapply(seq_along(pat), function(j) m3$probs[[j]][k, pat[j]])))
+```
+
 Le premier chapitre a présenté l'analyse de classes latentes comme une façon de représenter l'hétérogénéité d'une population au moyen de profils qui ne sont pas directement observés. Nous allons maintenant examiner **comment le modèle réalise cette représentation**.
 
 L'objectif n'est pas de développer toute la théorie mathématique des modèles de mélange. Il est plutôt de comprendre suffisamment bien le mécanisme probabiliste pour pouvoir interpréter correctement les résultats d'une LCA. Trois éléments seront particulièrement importants : les probabilités des classes, les probabilités conditionnelles de réponse et l'hypothèse d'indépendance locale.
@@ -125,7 +136,7 @@ Ces trois probabilités doivent totaliser 1 pour cet indicateur et cette classe.
 
 La LCA ne nécessite pas que toutes les variables aient le même nombre de catégories. Un modèle peut comporter, par exemple, deux indicateurs binaires, un indicateur à trois catégories et un autre à quatre catégories. Le principe demeure le même : chaque classe possède sa propre distribution de probabilités pour chacun des indicateurs.
 
-Cette caractéristique est importante dans **LatentClass**, puisque l'application permet de travailler avec des indicateurs catégoriels comportant plusieurs modalités et conserve les catégories originales lors de l'analyse.
+Cette caractéristique est importante dans **LatentClass**, puisque l'application permet de travailler avec des indicateurs catégoriels comportant plusieurs modalités (jusqu'à 10). Pour l'estimation, elle recode chaque indicateur en catégories numérotées 1, 2, 3, ..., mais elle conserve les libellés originaux pour l'affichage des résultats.
 
 ## Du profil individuel au profil de réponse
 
@@ -240,57 +251,8 @@ Enfin, le symbole de sommation indique que l'on additionne la contribution de to
 
 Autrement dit, la distribution observée des réponses est représentée comme un **mélange de plusieurs distributions propres aux classes latentes**.
 
-```{dot}
-//| label: fig-modele-melange
-//| fig-cap: "Le modèle de mélange : chaque classe génère sa propre distribution de profils, combinées selon les proportions π_c."
-//| fig-align: center
-//| echo: false
-
-digraph {
-  graph [
-    layout = dot,
-    rankdir = TB,
-    nodesep = 0.55,
-    ranksep = 0.75,
-    fontname = "Arial",
-    splines = false
-  ]
-
-  node [
-    shape = box,
-    style = "rounded",
-    fontname = "Arial",
-    fontsize = 15,
-    margin = "0.2,0.14"
-  ]
-
-  edge [
-    arrowsize = 0.9,
-    penwidth = 1.2
-  ]
-
-  C1 [label = "Classe 1\nP(C=1) = π₁\nP(Yⱼ | C=1)", style="rounded,filled", fillcolor="#D6E9C6"]
-  C2 [label = "Classe 2\nP(C=2) = π₂\nP(Yⱼ | C=2)", style="rounded,filled", fillcolor="#D9EDF7"]
-  C3 [label = "Classe 3\nP(C=3) = π₃\nP(Yⱼ | C=3)", style="rounded,filled", fillcolor="#FCF4D9"]
-
-  D1 [label = "Profils de réponse\ntypiques de la classe 1", shape=ellipse]
-  D2 [label = "Profils de réponse\ntypiques de la classe 2", shape=ellipse]
-  D3 [label = "Profils de réponse\ntypiques de la classe 3", shape=ellipse]
-
-  M [label = "Distribution observée\ndans la population\n(mélange pondéré)", style="rounded,filled", fillcolor="#F2DEDE", width=2.4]
-
-  C1 -> D1
-  C2 -> D2
-  C3 -> D3
-
-  D1 -> M
-  D2 -> M
-  D3 -> M
-
-  { rank = same; C1; C2; C3 }
-  { rank = same; D1; D2; D3 }
-}
-```
+<!-- Diagramme : source dans diagrammes/fig-modele-melange.dot, image produite par « dot -Tpng -Gdpi=200 » -->
+![Le modèle de mélange : chaque classe génère sa propre distribution de profils, combinées selon les proportions $\pi_c$.](images/fig-modele-melange.png){#fig-modele-melange fig-align="center" width="95%"}
 
 ::: {.callout-note title="Lecture intuitive de l'équation"}
 Pour expliquer la fréquence d'un profil de réponses dans la population, la LCA demande : « Quelle est la probabilité de ce profil dans la classe 1, pondérée par la taille de la classe 1? Puis dans la classe 2, pondérée par la taille de la classe 2? Et ainsi de suite. » La somme de ces contributions donne la probabilité globale du profil.
@@ -380,6 +342,33 @@ Le modèle prévoit ainsi que 36 % de la population présente ce profil.
 
 Ce calcul illustre le mécanisme fondamental de la LCA : **chaque classe génère les réponses selon son propre profil de probabilités, puis les classes sont mélangées selon leurs proportions dans la population**.
 
+## Le mélange dans le fil rouge
+
+Le même calcul s'applique à une vraie solution. Le @tbl-fil-rouge-parametres présente le modèle à trois classes estimé sur le fil rouge (N = `r nb(N)`, six indicateurs binaires codés 1 et 2).
+
+```{r}
+#| label: tbl-fil-rouge-parametres
+#| tbl-cap: "Paramètres estimés du modèle à trois classes du fil rouge : proportions des classes et probabilité de la réponse 2 à chaque indicateur."
+pr2 <- t(sapply(m3$probs, function(p) p[, 2]))
+d <- data.frame(Paramètre = c("P(C = c)", paste0("P(", rownames(pr2), " = 2 | C = c)")),
+                rbind(m3$P, pr2), check.names = FALSE)
+names(d)[2:4] <- paste("Classe", 1:3)
+d[, 2:4] <- lapply(d[, 2:4], v, d = 3)
+knitr::kable(d, align = "lrrr", row.names = FALSE)
+```
+
+Le profil de réponse le plus fréquent dans ces données est (`r paste(pat, collapse = ", ")`) : `r pc$observed[1]` observations l'ont produit. Que prévoit le modèle? Pour chaque classe, on multiplie la proportion de la classe par les six probabilités conditionnelles correspondant à ce profil, puis on additionne :
+
+$$
+P(\mathbf{Y}=\mathbf{y}) = `r vm(contrib[1], 5)` + `r vm(contrib[2], 5)` + `r vm(contrib[3], 5)` = `r vm(sum(contrib), 5)`.
+$$
+
+Sur `r nb(N)` observations, le modèle attend donc `r v(N * sum(contrib), 1)` observations avec ce profil, contre `r pc$observed[1]` observées. Le mélange de trois distributions simples, chacune construite sous l'hypothèse d'indépendance locale, reproduit bien la fréquence de ce profil. On remarque aussi que la classe `r which.max(contrib)` fournit à elle seule `r pct(max(contrib) / sum(contrib), 0)` de cette probabilité : ce profil est typique de cette classe, alors que la classe `r which.min(contrib)` ne le produit presque jamais.
+
+::: {.callout-note title="Dans LatentClass"}
+Ces paramètres figurent dans **Analyse > Détails des modèles > Informations générales** (proportions et probabilités conditionnelles) et dans **Interprétation > Probabilités conditionnelles**. Les fréquences observées et attendues des profils de réponse se trouvent dans **Analyse > Indépendance locale > Résidus des patrons** (chapitre 8).
+:::
+
 ## Ce qui distingue réellement deux classes
 
 Deux classes sont différentes lorsqu'elles présentent des profils de probabilités conditionnelles différents. Cette affirmation semble évidente, mais elle est essentielle pour l'interprétation.
@@ -396,56 +385,8 @@ Les numéros attribués aux classes n'ont pas de signification intrinsèque. La 
 
 De plus, une même solution statistique peut être représentée avec des numéros de classes permutés. Une estimation peut appeler un profil « classe 1 » alors qu'une autre estimation pratiquement équivalente l'appelle « classe 3 ». Ce phénomène est appelé **label switching**.
 
-```{dot}
-//| label: fig-label-switching
-//| fig-cap: "Deux estimations du même modèle : les profils sont identiques, seuls les numéros diffèrent."
-//| fig-align: center
-//| echo: false
-
-digraph {
-  graph [
-    layout = dot,
-    rankdir = LR,
-    nodesep = 0.5,
-    ranksep = 1.0,
-    fontname = "Arial",
-    splines = false
-  ]
-
-  node [
-    shape = box,
-    style = "rounded",
-    fontname = "Arial",
-    fontsize = 14,
-    margin = "0.18,0.12"
-  ]
-
-  subgraph cluster_est1 {
-    label = "Estimation 1"
-    fontname = "Arial"
-    fontsize = 14
-    style = "rounded"
-    color = "#666666"
-
-    A1 [label = "Classe 1\nétude régulière", style="rounded,filled", fillcolor="#D6E9C6"]
-    A2 [label = "Classe 2\nétude tardive", style="rounded,filled", fillcolor="#D9EDF7"]
-  }
-
-  subgraph cluster_est2 {
-    label = "Estimation 2 (mêmes données)"
-    fontname = "Arial"
-    fontsize = 14
-    style = "rounded"
-    color = "#666666"
-
-    B1 [label = "Classe 2\nétude régulière", style="rounded,filled", fillcolor="#D6E9C6"]
-    B2 [label = "Classe 1\nétude tardive", style="rounded,filled", fillcolor="#D9EDF7"]
-  }
-
-  A1 -> B1 [label = "  même profil", style=dashed, fontsize=11, fontname="Arial"]
-  A2 -> B2 [label = "  même profil", style=dashed, fontsize=11, fontname="Arial"]
-}
-```
+<!-- Diagramme : source dans diagrammes/fig-label-switching.dot, image produite par « dot -Tpng -Gdpi=200 » -->
+![Deux estimations du même modèle : les profils sont identiques, seuls les numéros diffèrent.](images/fig-label-switching.png){#fig-label-switching fig-align="center" width="85%"}
 
 La conséquence pratique est importante : on doit comparer les classes selon leurs probabilités et leurs profils, et non selon leur numéro.
 
@@ -496,7 +437,7 @@ Les **probabilités conditionnelles** répondent plutôt à la question : « Si 
 
 Les graphiques de profils doivent être lus de la même manière. Ils représentent les probabilités conditionnelles de réponse estimées pour les différentes classes. Ils ne représentent pas des scores moyens inventés à partir des catégories et ne doivent pas être interprétés comme s'il s'agissait d'une échelle continue.
 
-![Profils de probabilités conditionnelles pour deux classes latentes, tels qu'affichés dans l'onglet Interprétation de LatentClass.](images/chap2-profils-classes.png){#fig-profils-classes fig-align="center" width="90%"}
+![Proportions estimées des classes et probabilités conditionnelles du modèle à trois classes du fil rouge, dans l'onglet Analyse > Détails des modèles > Informations générales de LatentClass.](images/chap2-profils-classes.png){#fig-profils-classes fig-align="center" width="75%"}
 
 ::: {.callout-note title="Dans LatentClass"}
 Pour comprendre une classe, commencez par son **profil de probabilités conditionnelles**. Son numéro n'a pas de signification substantielle et sa taille ne suffit pas à la décrire. Cherchez plutôt les catégories de réponse particulièrement probables ou improbables et les indicateurs qui distinguent clairement cette classe des autres.
@@ -513,6 +454,10 @@ Si certaines valeurs des paramètres attribuent une forte probabilité aux profi
 L'estimation par maximum de vraisemblance consiste donc à rechercher les paramètres qui maximisent la vraisemblance des données observées. Cette recherche n'est pas triviale, car les appartenances aux classes sont inconnues. Elle nécessite une procédure numérique itérative et peut conduire à plusieurs maxima locaux.
 
 Nous développerons cette mécanique au chapitre consacré à l'estimation. Pour le moment, il suffit de retenir que les classes et leurs profils ne sont pas dessinés arbitrairement : ils sont estimés de façon à reproduire aussi bien que possible la distribution des réponses observées.
+
+::: {.callout-note title="Du modèle mathématique à des données analysables"}
+Le modèle décrit les probabilités possibles, mais les données doivent conserver des catégories identifiables et correctement codées. Le chapitre 3 montre comment préparer les indicateurs, distinguer les covariables des variables qui définissent les classes et comprendre la simulation. Le chapitre 4 expliquera ensuite comment les probabilités du présent chapitre sont estimées.
+:::
 
 ## Erreurs fréquentes
 
@@ -573,6 +518,6 @@ Non. Les probabilités conditionnelles décrivent des probabilités catégoriell
 Pourquoi la log-vraisemblance d'un modèle à quatre classes est-elle presque toujours plus élevée (moins négative) que celle du même modèle à trois classes?
 
 ::: {.callout-note collapse="true" title="Voir la réponse"}
-Parce qu'un modèle plus complexe (davantage de paramètres) peut presque toujours mieux s'ajuster aux données observées. Cela ne signifie pas que la quatrième classe est justifiée — c'est précisément pourquoi on doit pénaliser la complexité avec des critères comme l'AIC et le BIC, présentés au chapitre suivant.
+Parce qu'un modèle plus complexe (davantage de paramètres) peut presque toujours mieux s'ajuster aux données observées. Cela ne signifie pas que la quatrième classe est justifiée — c'est précisément pourquoi on doit pénaliser la complexité avec des critères comme l'AIC et le BIC, présentés au chapitre 5.
 :::
 :::

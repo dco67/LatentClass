@@ -1,5 +1,27 @@
 # Comprendre et interpréter les classes
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+m3 <- fil$models[["3"]]
+vars <- fil$sim$vars
+p2 <- t(sapply(m3$probs, function(p) p[, 2]))   # items x classes : P(Y = 2 | C)
+rownames(p2) <- vars
+ecart <- apply(p2, 1, function(x) max(x) - min(x))
+ord <- order(-ecart)
+# Texte automatique de l'application : catégories de probabilité > 0,50
+auto <- lapply(1:3, function(k) {
+  out <- c()
+  for (j in seq_along(vars)) {
+    pr <- m3$probs[[j]][k, ]; c <- which.max(pr)
+    if (pr[c] > 0.5) out <- rbind(out, data.frame(item = vars[j], cat = c, p = pr[c],
+                                                  force = ifelse(pr[c] > 0.75, "forte", "modérée")))
+  }
+  out
+})
+```
+
 Une fois le nombre de classes retenu, l'analyse entre dans sa phase la plus substantielle. Jusqu'ici, nous avons surtout demandé si un modèle pouvait être estimé correctement et combien de classes semblaient nécessaires pour représenter les données. Il faut maintenant répondre à une autre question : **que représentent ces classes?**
 
 La réponse ne se trouve ni dans leur numéro ni dans une étiquette produite automatiquement. Elle se construit à partir des proportions de classes et, surtout, des probabilités conditionnelles de réponse. Ces probabilités constituent la description statistique des profils latents.
@@ -226,7 +248,7 @@ Cette distinction est particulièrement importante pour les variables nominales,
 
 Un graphique de profils permet de comparer visuellement les probabilités conditionnelles entre les classes.
 
-![Graphique de profils de deux classes latentes, tel qu'affiché dans l'onglet Interprétation de LatentClass.](images/chap6-graphique-profils.png){#fig-graphique-profils fig-align="center" width="90%"}
+![Graphique des profils des trois classes du fil rouge, dans l'onglet Interprétation > Profils des classes de LatentClass. Chaque panneau correspond à une classe; trait plein : catégorie 1, pointillé : catégorie 2.](images/chap6-graphique-profils.png){#fig-graphique-profils fig-align="center" width="90%"}
 
 La première question à poser n'est pas « quelle ligne est la plus haute? », mais :
 
@@ -549,13 +571,47 @@ Enfin, rien dans ces indicateurs ne permet à lui seul de conclure que la premi�
 
 Cette dernière partie est essentielle : une interprétation complète contient toujours ses propres limites.
 
+## Lire les profils du fil rouge
+
+Les indicateurs du fil rouge sont simulés : ils s'appellent simplement Y1 à Y6 et n'ont pas de contenu substantiel. On ne peut donc pas nommer ses classes. On peut toutefois appliquer toute la démarche de **description**, qui est la partie la plus importante de l'interprétation.
+
+```{r}
+#| label: fig-profils-fil-rouge
+#| fig-cap: "Profils des trois classes du fil rouge : probabilité de la réponse 2 à chaque indicateur."
+#| fig-width: 7.5
+#| fig-height: 4.2
+d <- data.frame(item = factor(rep(vars, 3), levels = vars),
+                classe = paste0("Classe ", rep(1:3, each = length(vars)),
+                                " (", rep(pct(m3$P, 0), each = length(vars)), ")"),
+                p = as.vector(p2))
+ggplot(d, aes(item, p, colour = classe, group = classe)) +
+  geom_line(linewidth = 1.1) + geom_point(size = 3) +
+  scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+  labs(x = "Indicateur", y = "P(réponse 2 | classe)", colour = NULL) +
+  theme_minimal(base_size = 14) + theme(legend.position = "bottom")
+```
+
+**Quels indicateurs distinguent les classes?** L'écart entre la plus forte et la plus faible probabilité d'un indicateur donne une première mesure de son pouvoir de distinction. Il atteint `r v(ecart[ord[1]], 2)` pour `r vars[ord[1]]`, `r v(ecart[ord[2]], 2)` pour `r vars[ord[2]]` et `r v(ecart[ord[3]], 2)` pour `r vars[ord[3]]`, mais seulement `r v(ecart[ord[6]], 2)` pour `r vars[ord[6]]`. Les premiers portent l'essentiel de la distinction entre les profils; le dernier y contribue peu.
+
+**Comment décrire chaque classe?** En lisant les contrastes plutôt que les valeurs isolées :
+
+- la classe 3 (`r pct(m3$P[3], 0)`) se distingue par des réponses 2 presque certaines à Y3 et Y4 (`r v(p2["Y3", 3], 2)` et `r v(p2["Y4", 3], 2)`), alors que ces réponses sont nettement moins probables dans les deux autres classes;
+- la classe 1 (`r pct(m3$P[1], 0)`) se distingue par des réponses 2 très probables à Y5 et Y6 (`r v(p2["Y5", 1], 2)` et `r v(p2["Y6", 1], 2)`), combinées à des réponses 1 plutôt fréquentes à Y1 et Y2;
+- la classe 2, la plus nombreuse (`r pct(m3$P[2], 0)`), se distingue surtout par une réponse 2 rare à Y6 (`r v(p2["Y6", 2], 2)`) et fréquente à Y2 (`r v(p2["Y2", 2], 2)`).
+
+Dans une étude réelle, chacune de ces descriptions deviendrait le point de départ d'une étiquette prudente, construite à partir du contenu des indicateurs Y3, Y4, Y5 et Y6.
+
+::: {.callout-warning title="Le texte automatique ne remplace pas la lecture des contrastes"}
+L'onglet **Interprétation des classes** de LatentClass produit une description automatique : pour chaque classe, il énumère les indicateurs dont la catégorie la plus probable dépasse 0,50, en qualifiant cette probabilité de « modérée » (de 0,50 à 0,75) ou de « forte » (au-delà de 0,75). Cette règle regarde chaque classe **isolément**. Pour la classe 3 du fil rouge, elle retient `r nrow(auto[[3]])` indicateurs, dont `r paste(auto[[3]]$item[auto[[3]]$p < 0.58], collapse = " et ")`, avec des probabilités d'environ `r v(mean(auto[[3]]$p[auto[[3]]$p < 0.58]), 2)`, à peine supérieures à 0,50 : pour ces indicateurs, la classe 3 n'a en réalité aucune réponse caractéristique, puisque les deux réponses y sont presque aussi probables l'une que l'autre. La description automatique est un résumé de départ; l'interprétation, elle, repose sur la comparaison entre les classes.
+:::
+
 ## Dans LatentClass : passer des tableaux aux profils
 
 En haut de l'onglet **Interprétation**, un sélecteur intitulé **« Modèle interprété (nombre de classes) »** indique la solution actuellement affichée. Par défaut, il correspond au modèle recommandé automatiquement par le BIC parmi les solutions admissibles. Il peut cependant être modifié pour interpréter n'importe quelle autre solution ajustée, par exemple si l'examen des critères, des tests de comparaison ou de la stabilité de la solution suggère qu'un autre nombre de classes est préférable. Le bouton **« Réinitialiser au choix du BIC »** permet de revenir en tout temps à la recommandation automatique.
 
-![Le sélecteur « Modèle interprété (nombre de classes) » et le bouton « Réinitialiser au choix du BIC » en haut de l'onglet Interprétation. LatentClass affiche un avertissement lorsque le choix diffère de la recommandation du BIC.](images/chap6-selecteur-modele-interprete.png){#fig-selecteur-modele-interprete fig-align="center" width="90%"}
+![Le sélecteur « Modèle interprété (nombre de classes) » et le bouton « Réinitialiser au choix du BIC » en haut de l'onglet Interprétation. LatentClass affiche un avertissement lorsque le choix diffère de la recommandation du BIC : ici, le modèle à deux classes est choisi alors que le BIC retient trois classes.](images/chap6-selecteur-modele-interprete.png){#fig-selecteur-modele-interprete fig-align="center" width="90%"}
 
-Lorsque le modèle choisi diffère de celui recommandé par le BIC, un avertissement apparaît pour rappeler que ce choix doit être justifié — par exemple par l'interprétabilité, la taille des classes ou la qualité de la classification. Ce message ne bloque rien; il sert simplement de rappel visuel.
+Lorsque le modèle choisi diffère de celui recommandé par le BIC, un avertissement apparaît pour rappeler que ce choix doit être justifié — par exemple par l'interprétabilité, la taille des classes ou la qualité de la classification. Ce message ne bloque rien; il sert simplement de rappel visuel. Le **Résumé du modèle** précise lui aussi si la solution interprétée est celle du BIC ou un choix de l'utilisateur. Le modèle choisi ici est également celui proposé par défaut dans l'onglet **Analyse > Covariables** (chapitre 9).
 
 Cette possibilité ne remplace pas la démarche de sélection présentée au chapitre précédent : elle permet plutôt de la mettre en pratique. Le choix du nombre de classes à interpréter demeure une décision qui doit être justifiée, et non un simple changement de valeur dans un menu déroulant.
 
@@ -569,6 +625,10 @@ L'onglet d'interprétation de LatentClass permet ensuite de réunir ces informat
 
 ::: {.callout-note title="Une bonne habitude dans LatentClass"}
 Avant de nommer une classe, essayez de la décrire en une ou deux phrases **sans lui donner de nom**. Si cette description est claire et directement soutenue par les probabilités conditionnelles, l'étiquette viendra généralement d'elle-même.
+:::
+
+::: {.callout-note title="Passage au chapitre 7 : profil de classe et classement individuel"}
+Décrire un profil à partir des **probabilités conditionnelles de réponse** n'est pas attribuer avec certitude un individu à ce profil. Le chapitre 7 change d'échelle : il s'intéresse aux **probabilités postérieures pour une observation particulière**, à l'incertitude et à la classification modale. Les proportions des classes estimées et les effectifs des classes modales doivent rester distingués.
 :::
 
 ## Erreurs fréquentes

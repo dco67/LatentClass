@@ -1,0 +1,47 @@
+digraph {
+  graph [
+    layout = dot,
+    rankdir = TB,
+    nodesep = 0.45,
+    ranksep = 0.70,
+    size = "9,6!"
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 16,
+    margin = "0.22,0.16"
+  ]
+
+  edge [
+    arrowsize = 0.9,
+    penwidth = 1.2
+  ]
+
+  A [label = "Modèle probabiliste de mélange"]
+  B [label = "Passage de K−1 à K classes"]
+
+  C [label = "Ajustement et parcimonie\nBIC · LMR · BLRT"]
+  D [label = "Transformation de la partition\nDiagramme d'évolution des classes"]
+  E [label = "Netteté des affectations\nProbabilités postérieures · Entropie"]
+  F [label = "Signification des classes\nProbabilités conditionnelles · Profils"]
+
+  G [label = "Convergence des preuves"]
+  H [label = "Choix argumenté de K"]
+
+  A -> B
+
+  B -> C
+  B -> D
+  B -> E
+  B -> F
+
+  C -> G
+  D -> G
+  E -> G
+  F -> G
+
+  G -> H
+}

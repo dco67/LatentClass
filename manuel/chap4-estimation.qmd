@@ -1,5 +1,15 @@
 # Estimer un modèle de classes latentes
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+ex <- charger("experiences", calculer_experiences)
+tab <- fil$table
+mx3 <- ex$maxima$K3; mx4 <- ex$maxima$K4
+best4 <- max(mx4[, "llik"])
+```
+
 Nous savons maintenant ce que le modèle cherche à représenter et comment les données doivent être organisées. Il reste à comprendre une étape moins visible, mais essentielle : **comment les paramètres du modèle sont-ils estimés?**
 
 Lorsqu'une LCA est ajustée, le logiciel doit déterminer simultanément les proportions des classes et les probabilités conditionnelles de réponse qui décrivent le mieux les profils observés. Cette tâche est plus complexe qu'une simple classification, puisque l'appartenance réelle aux classes est inconnue.
@@ -145,41 +155,8 @@ $$
 \cdots
 $$
 
-```{dot}
-//| label: fig-cycle-em
-//| fig-cap: "Le cycle de l'algorithme EM."
-//| fig-align: center
-//| echo: false
-
-digraph {
-  graph [
-    layout = circo,
-    fontname = "Arial",
-    size = "5,5!"
-  ]
-
-  node [
-    shape = box,
-    style = "rounded,filled",
-    fontname = "Arial",
-    fontsize = 14,
-    margin = "0.2,0.14"
-  ]
-
-  edge [
-    arrowsize = 0.9,
-    penwidth = 1.2,
-    fontname = "Arial",
-    fontsize = 12
-  ]
-
-  E [label = "Étape E\ncalculer les probabilités\nd'appartenance", fillcolor="#D9EDF7"]
-  M [label = "Étape M\nmettre à jour\nles paramètres", fillcolor="#D6E9C6"]
-
-  E -> M
-  M -> E
-}
-```
+<!-- Diagramme : source dans diagrammes/fig-cycle-em.dot, image produite par « dot -Tpng -Gdpi=200 » -->
+![Le cycle de l'algorithme EM.](images/fig-cycle-em.png){#fig-cycle-em fig-align="center" width="65%"}
 
 Au fil des itérations, la log-vraisemblance augmente jusqu'à ce que les changements deviennent négligeables selon le critère numérique utilisé.
 
@@ -273,23 +250,27 @@ Plus important encore, si la meilleure log-vraisemblance est retrouvée à plusi
 
 Il peut être tentant d'utiliser un seul départ pour accélérer l'analyse. Cette économie est risquée.
 
-Supposons qu'un modèle à quatre classes converge avec une log-vraisemblance de
+Le fil rouge permet de le constater. Les modèles à trois et à quatre classes ont été estimés `r nrow(mx3)` fois chacun, avec **un seul départ aléatoire** à chaque fois (graines différentes). La @fig-maxima-fil-rouge montre la log-vraisemblance finale de chaque estimation.
 
-$$
--1187.4.
-$$
+```{r}
+#| label: fig-maxima-fil-rouge
+#| fig-cap: "Log-vraisemblance finale de 50 estimations à un seul départ, pour les modèles à trois et à quatre classes du fil rouge. Triangles : estimations arrêtées par la limite de 1 000 itérations."
+#| fig-width: 8
+#| fig-height: 3.8
+d <- rbind(data.frame(modele = "3 classes", llik = mx3[, "llik"], limite = mx3[, "iter"] >= 1000),
+           data.frame(modele = "4 classes", llik = mx4[, "llik"], limite = mx4[, "iter"] >= 1000))
+set.seed(1)
+ggplot(d, aes(x = llik, y = modele, shape = limite)) +
+  geom_jitter(height = 0.15, width = 0, size = 2.6, alpha = 0.7, colour = "#2C6E91") +
+  scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 17),
+                     labels = c("convergence", "limite d'itérations atteinte"), name = NULL) +
+  labs(x = "Log-vraisemblance finale", y = NULL) +
+  theme_minimal(base_size = 14) + theme(legend.position = "bottom")
+```
 
-Avec un autre départ, le même modèle converge à
+Pour le modèle à trois classes, les `r nrow(mx3)` départs aboutissent tous à la même log-vraisemblance, `r v(mx3[1, "llik"], 1)`, et tous convergent : la surface de vraisemblance a un sommet clairement dominant. Pour le modèle à quatre classes, le tableau est tout autre. Les estimations s'arrêtent sur `r length(unique(round(mx4[, "llik"], 1)))` valeurs différentes, de `r v(min(mx4[, "llik"]), 1)` à `r v(best4, 1)`, et `r sum(mx4[, "iter"] >= 1000)` sur `r nrow(mx4)` atteignent la limite de 1 000 itérations sans converger. Un seul départ aurait donc pu produire n'importe laquelle de ces solutions, et l'interpréter comme « le » modèle à quatre classes serait une erreur.
 
-$$
--1179.8.
-$$
-
-Le deuxième ajustement est meilleur. Les deux solutions ont pourtant le même nombre de classes, les mêmes indicateurs et le même nombre de paramètres. La différence vient uniquement du point de départ de l'algorithme.
-
-Si l'analyse avait utilisé un seul départ, la première solution aurait pu être interprétée à tort comme le modèle à quatre classes.
-
-Avec davantage de classes et des modèles plus complexes, le risque de maxima locaux peut devenir plus important. Les départs aléatoires constituent donc une composante normale de l'estimation, et non une précaution exceptionnelle réservée aux analyses problématiques.
+Ce contraste n'est pas un hasard. La quatrième classe n'est pas nécessaire pour décrire ces données, générées à partir de trois classes : la surface de vraisemblance devient alors presque plate, et l'algorithme erre longtemps sans trouver de sommet net. Avec davantage de classes et des modèles plus complexes, le risque de maxima locaux devient plus important. Les départs aléatoires constituent donc une composante normale de l'estimation, et non une précaution exceptionnelle réservée aux analyses problématiques.
 
 ## Combien de départs faut-il?
 
@@ -310,6 +291,8 @@ Cette valeur ne signifie pas que l'algorithme effectuera nécessairement toutes 
 La limite sert plutôt de protection contre une procédure qui continuerait indéfiniment.
 
 Si le nombre maximal d'itérations est atteint avant la convergence, augmenter cette limite peut être approprié. Mais augmenter aveuglément le nombre d'itérations ne règle pas tous les problèmes. Une estimation difficile peut également signaler une solution instable, une surparamétrisation, des classes mal séparées ou d'autres difficultés structurelles.
+
+Dans le fil rouge, le modèle à quatre classes atteint la limite de `r nb(fil$settings$max_iter)` itérations malgré `r fil$settings$n_starts` départs aléatoires. LatentClass le signale (colonne **Convergé** : « non (limite) ») et l'exclut du choix automatique du nombre de classes. Comme on vient de le voir, augmenter la limite n'aurait probablement pas réglé le problème : c'est la quatrième classe elle-même qui est mal soutenue par les données.
 
 Il faut donc distinguer deux réglages :
 
@@ -375,7 +358,7 @@ $$
 p=(3-1)+(3\times4)=14.
 $$
 
-Ce calcul montre pourquoi la complexité augmente rapidement lorsque l'on ajoute des classes.
+Ce calcul montre pourquoi la complexité augmente rapidement lorsque l'on ajoute des classes. Avec les six indicateurs binaires du fil rouge, chaque classe supplémentaire ajoute $1 + 6 = 7$ paramètres : on passe de `r tab$npar[1]` paramètres pour une classe à `r tab$npar[2]`, `r tab$npar[3]` puis `r tab$npar[4]` pour deux, trois et quatre classes.
 
 ## Avec plusieurs catégories
 
@@ -475,10 +458,10 @@ Il est alors **surparamétré**.
 
 Une telle solution ne doit pas être traitée comme un modèle ordinaire simplement parce que le logiciel a retourné des nombres. Des paramètres peuvent être mal déterminés, la solution peut être instable et certains critères de comparaison peuvent perdre leur interprétation habituelle.
 
-Dans LatentClass, les solutions ayant des degrés de liberté négatifs sont explicitement distinguées et ne sont pas retenues dans la sélection automatique fondée sur le BIC.
+Dans LatentClass, les solutions ayant des degrés de liberté négatifs sont signalées par un avertissement et ne sont pas retenues dans la sélection automatique fondée sur le BIC.
 
 ::: {.callout-note title="Dans LatentClass"}
-L'application distingue une solution **saturée**, pour laquelle $df=0$, d'une solution **surparamétrée**, pour laquelle $df<0$. Cette distinction est importante : une solution saturée et une solution structurellement trop complexe ne doivent pas être interprétées comme si elles représentaient la même situation.
+Les degrés de liberté de chaque solution figurent dans la colonne **ddl** des tableaux de l'onglet **Analyse**. Une solution **surparamétrée** ($df<0$) est exclue de la sélection automatique; une solution **saturée** ($df=0$) reste admissible, mais elle ne laisse aucun degré de liberté pour juger de l'ajustement global : c'est à vous de la repérer dans la colonne ddl. Ces deux situations ne doivent pas être interprétées de la même façon.
 :::
 
 ## Un exemple de degrés de liberté
@@ -529,6 +512,8 @@ Le modèle à quatre classes est alors surparamétré selon ce comptage.
 
 Cet exemple montre pourquoi le nombre de classes ne peut pas augmenter indéfiniment, même si chaque classe supplémentaire améliore numériquement la log-vraisemblance.
 
+Avec les six indicateurs binaires du fil rouge, la situation est beaucoup plus confortable : $M = 2^6 = 64$, la distribution observée fournit $63$ quantités indépendantes et les degrés de liberté valent `r paste(tab$ddl, collapse = ", ")` pour les modèles à une, deux, trois et quatre classes. Ajouter deux indicateurs ne fait pas qu'ajouter de l'information sur les classes : cela multiplie le nombre de profils possibles et laisse de la place pour des modèles plus riches.
+
 ## Identification théorique et difficultés empiriques
 
 Le comptage des degrés de liberté est utile, mais il ne résume pas toute la question de l'identification.
@@ -555,7 +540,7 @@ Il serait incorrect d'appliquer une règle disant qu'une probabilité proche de 
 
 Cette amélioration est en partie mécanique.
 
-Supposons qu'un modèle à deux classes ait une log-vraisemblance de $-1400$, un modèle à trois classes de $-1320$ et un modèle à quatre classes de $-1290$. Le modèle à quatre classes reproduit mieux les données selon la vraisemblance brute.
+Dans le fil rouge, la log-vraisemblance passe de `r v(tab$LL[1], 1)` pour une classe à `r v(tab$LL[2], 1)`, `r v(tab$LL[3], 1)` puis `r v(tab$LL[4], 1)` pour deux, trois et quatre classes. Le modèle à quatre classes reproduit donc le mieux les données selon la vraisemblance brute, même s'il n'a pas convergé et même si les données ont été générées avec trois classes. Le gain obtenu en passant de trois à quatre classes (`r v(tab$LL[4] - tab$LL[3], 1)`) est toutefois minuscule comparé à celui du passage de deux à trois (`r v(tab$LL[3] - tab$LL[2], 1)`).
 
 Mais il utilise également davantage de paramètres.
 
@@ -597,11 +582,13 @@ Le **nombre de départs aléatoires** contrôle l'effort consacré à la recherc
 
 Le **nombre maximal d'itérations** contrôle la durée maximale accordée à chaque recherche avant qu'elle soit interrompue.
 
+La **Graine de l'estimation** (valeur initiale : `20261215`) fixe les tirages aléatoires utilisés pour initialiser les estimations. Avec les mêmes données, indicateurs, nombre de classes, paramètres d'estimation et versions logicielles, elle permet de reproduire les mêmes départs. **Une graine identique n'est pas un diagnostic de convergence** : pour explorer les maxima locaux, augmentez les départs ou comparez plusieurs graines et les meilleures log-vraisemblances obtenues.
+
 ![Le panneau « Paramètres d'analyse » de l'onglet Analyse dans LatentClass.](images/chap4-parametres-analyse.png){#fig-parametres-analyse fig-align="center" width="45%"}
 
-Après estimation, LatentClass fournit également des informations techniques comme la log-vraisemblance, les critères AIC et BIC, les statistiques $G^2$ et $X^2$, l'entropie relative et l'état de convergence. Ces quantités ne répondent pas toutes à la même question et seront interprétées progressivement dans les chapitres suivants.
+Après estimation, LatentClass fournit également des informations techniques : la log-vraisemblance, les critères d'information (AIC, BIC, saBIC, CAIC et AIC3, dans l'onglet **Ajustement du modèle**), les statistiques $G^2$ et $X^2$, l'entropie relative, le nombre d'itérations et l'état de convergence. Ces quantités ne répondent pas toutes à la même question et seront interprétées progressivement dans les chapitres suivants.
 
-![Informations techniques détaillées d'un modèle, telles qu'affichées dans l'onglet Analyse > Détails des modèles > Statistiques techniques de LatentClass.](images/chap4-statistiques-techniques.png){#fig-statistiques-techniques fig-align="center" width="45%"}
+![Informations techniques détaillées du modèle à trois classes du fil rouge, telles qu'affichées dans l'onglet Analyse > Détails des modèles > Statistiques techniques de LatentClass.](images/chap4-statistiques-techniques.png){#fig-statistiques-techniques fig-align="center" width="85%"}
 
 ::: {.callout-important title="Avant d'interpréter les classes"}
 Une solution de LCA devrait d'abord être examinée comme une **solution d'estimation**. A-t-elle convergé? La meilleure solution semble-t-elle reproductible avec plusieurs départs? Le modèle possède-t-il une complexité admissible? Ce n'est qu'ensuite qu'il devient raisonnable de donner un sens substantiel aux profils.
@@ -620,6 +607,10 @@ Puis, examiner la **complexité structurelle** du modèle. Les degrés de libert
 Enfin seulement, comparer l'ajustement de cette solution à celui des modèles comportant d'autres nombres de classes.
 
 Cette séquence évite une erreur fréquente : choisir immédiatement un modèle à partir d'un indice de sélection sans avoir d'abord vérifié que la solution correspond à une estimation numériquement et structurellement défendable.
+
+::: {.callout-note title="Passage au chapitre 5 : une comparaison n'a de sens qu'entre solutions exploitables"}
+Avant de comparer les BIC ou d'exécuter un test de solutions adjacentes, vérifiez quels ajustements ont réellement convergé, si leurs critères sont calculables et si les difficultés d'identification sont acceptables. Une valeur de BIC n'efface pas un avertissement de convergence. Le chapitre 5 reprend le raisonnement **à partir des solutions admissibles**.
+:::
 
 ## Erreurs fréquentes
 

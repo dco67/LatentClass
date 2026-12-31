@@ -1,0 +1,48 @@
+digraph {
+  graph [
+    layout = dot,
+    rankdir = LR,
+    nodesep = 0.5,
+    ranksep = 0.9,
+    fontname = "Arial",
+    splines = false
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 15,
+    margin = "0.2,0.14"
+  ]
+
+  edge [
+    arrowsize = 0.9,
+    penwidth = 1.2
+  ]
+
+  Pop [label = "Population globale\nY1 et Y2 associés", style="rounded,filled", fillcolor="#F2DEDE", width=2, height=1]
+
+  subgraph cluster_c1 {
+    label = "Classe 1"
+    fontname = "Arial"
+    fontsize = 14
+    style = "rounded"
+    color = "#666666"
+
+    A1 [label = "Y1 : élevé\nY2 : élevé\n(indépendants ici)", style="rounded,filled", fillcolor="#D6E9C6"]
+  }
+
+  subgraph cluster_c2 {
+    label = "Classe 2"
+    fontname = "Arial"
+    fontsize = 14
+    style = "rounded"
+    color = "#666666"
+
+    A2 [label = "Y1 : faible\nY2 : faible\n(indépendants ici)", style="rounded,filled", fillcolor="#D9EDF7"]
+  }
+
+  Pop -> A1
+  Pop -> A2
+}

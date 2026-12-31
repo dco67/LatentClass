@@ -1,0 +1,28 @@
+digraph {
+  graph [
+    layout = circo,
+    fontname = "Arial",
+    size = "5,5!"
+  ]
+
+  node [
+    shape = box,
+    style = "rounded,filled",
+    fontname = "Arial",
+    fontsize = 14,
+    margin = "0.2,0.14"
+  ]
+
+  edge [
+    arrowsize = 0.9,
+    penwidth = 1.2,
+    fontname = "Arial",
+    fontsize = 12
+  ]
+
+  E [label = "Étape E\ncalculer les probabilités\nd'appartenance", fillcolor="#D9EDF7"]
+  M [label = "Étape M\nmettre à jour\nles paramètres", fillcolor="#D6E9C6"]
+
+  E -> M
+  M -> E
+}

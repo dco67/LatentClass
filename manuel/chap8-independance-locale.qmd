@@ -1,5 +1,17 @@
 # Évaluer l'indépendance locale et l'ajustement
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+dep <- charger("dependance", calculer_dependance)
+m2 <- fil$models[["2"]]; m3 <- fil$models[["3"]]
+g2p <- function(m) stats::pchisq(m$Gsq, m$resid.df, lower.tail = FALSE)
+pat3 <- fil$per_k[["3"]]$patterns; pat2 <- fil$per_k[["2"]]$patterns
+z3 <- pat3$table$z; z2 <- pat2$table$z
+bvr2 <- fil$per_k[["2"]]$bvr; bvr3 <- fil$per_k[["3"]]$bvr
+```
+
 L'indépendance locale a été introduite dès les premiers chapitres parce qu'elle constitue l'une des hypothèses structurantes de la LCA classique. Une fois la classe latente prise en compte, les indicateurs sont supposés suffisamment indépendants les uns des autres.
 
 Jusqu'ici, cette hypothèse nous a surtout permis de construire le modèle. Nous allons maintenant la traiter comme une **question empirique** : la solution retenue reproduit-elle suffisamment bien les associations observées entre les indicateurs, ou certaines dépendances demeurent-elles inexpliquées?
@@ -87,7 +99,11 @@ X^2
 \frac{(O_s-E_s)^2}{E_s}.
 $$
 
-Ces statistiques agrègent les écarts sur les profils.
+Ces statistiques agrègent les écarts sur les profils. Lorsque les fréquences attendues ne sont pas trop petites, $G^2$ peut être comparé à une loi du khi-deux dont les degrés de liberté sont ceux du modèle.
+
+Pour le fil rouge, le modèle à trois classes donne $G^2 = `r vm(m3$Gsq, 1)`$ avec `r m3$resid.df` degrés de liberté ($p = `r vm(g2p(m3), 2)`$) : aucun écart global n'est détecté. Le modèle à deux classes donne $G^2 = `r vm(m2$Gsq, 1)`$ avec `r m2$resid.df` degrés de liberté ($p = `r vm(g2p(m2), 3)`$) : il reproduit moins bien la distribution des profils. Avec 64 profils possibles et `r nb(m3$N)` observations, les fréquences attendues sont ici suffisantes pour que ces valeurs de $p$ soient interprétables.
+
+Ce n'est pas toujours le cas. Avec de nombreux indicateurs ou de nombreuses catégories, la plupart des profils possibles ne sont jamais observés et leurs fréquences attendues sont minuscules : la loi du khi-deux ne s'applique plus et la valeur de $p$ globale n'est pas fiable. C'est l'une des raisons pour lesquelles on se tourne vers des diagnostics locaux.
 
 Elles peuvent indiquer qu'un modèle reproduit plus ou moins bien la distribution globale, mais elles ne montrent pas nécessairement **où** se trouvent les problèmes.
 
@@ -141,7 +157,7 @@ C'est pourquoi on utilise des résidus standardisés.
 
 Un résidu standardisé met l'écart observé-attendu sur une échelle permettant de mieux repérer les écarts inhabituels.
 
-![Résidus des patterns de réponse pour un modèle réel, dans l'onglet Indépendance locale de LatentClass. Dans cet exemple, aucun résidu ne dépasse le repère de 1,96, ce qui correspond au cas où les diagnostics ne soulèvent pas d'inquiétude particulière.](images/chap8-residus-patterns.png){#fig-residus-patterns fig-align="center" width="80%"}
+![Résidus des patrons de réponse du modèle à trois classes du fil rouge, dans l'onglet Analyse > Indépendance locale > Résidus des patrons de LatentClass. Aucun résidu ne dépasse le repère de 1,96.](images/chap8-residus-patterns.png){#fig-residus-patterns fig-align="center" width="90%"}
 
 Conceptuellement, il prend une forme du type
 
@@ -152,7 +168,13 @@ z_s
 {\text{erreur-type de }(O_s-E_s)}.
 $$
 
-La formule exacte dépend de la procédure utilisée, mais l'interprétation générale est stable.
+La formule exacte dépend de la procédure utilisée, mais l'interprétation générale est stable. LatentClass utilise le **résidu de Pearson**, la forme la plus simple :
+
+$$
+z_s = \frac{O_s-E_s}{\sqrt{E_s}}.
+$$
+
+Ces résidus sont calculés sur les observations **complètes** (sans valeur manquante) et seulement pour les profils effectivement observés.
 
 Un résidu proche de 0 signifie que le profil est reproduit assez fidèlement.
 
@@ -178,7 +200,9 @@ Il faut toutefois être très prudent avec son interprétation.
 
 Dans un tableau contenant de nombreux profils, plusieurs résidus sont examinés simultanément. Certains peuvent dépasser 1.96 simplement par fluctuation. De plus, les conditions permettant une interprétation exacte en termes de test statistique ne doivent pas être supposées automatiquement.
 
-Dans LatentClass, le seuil de 1.96 doit donc être lu comme un **seuil d'attention**, et non comme une preuve définitive de violation de l'indépendance locale.
+Dans LatentClass, le seuil de 1.96 doit donc être lu comme un **seuil d'attention**, et non comme une preuve définitive de violation de l'indépendance locale. Les profils qui le dépassent sont surlignés dans le tableau.
+
+Dans le fil rouge, les `r pat3$n_observed_patterns` profils possibles sont tous observés. Avec le modèle à trois classes, **aucun** résidu ne dépasse 1,96 en valeur absolue; le plus grand vaut `r v(z3[which.max(abs(z3))], 2)`. Avec le modèle à deux classes, `r sum(abs(z2) > 1.96)` profils dépassent ce repère. Sur 64 profils, on s'attendrait à environ trois dépassements par simple hasard si le modèle était correct : c'est pourquoi le décompte seul ne suffit pas.
 
 ::: {.callout-important title="Un signal, pas un verdict"}
 Un résidu avec $|z|>1.96$ indique un profil qui mérite d'être examiné. Il ne suffit pas, isolément, pour déclarer que le modèle est invalide ou que l'indépendance locale est définitivement violée.
@@ -239,11 +263,32 @@ Si l'indépendance locale fonctionne bien, la classe latente devrait expliquer l
 
 Si une paire conserve une association importante, cela suggère que le modèle ne capture pas complètement leur relation.
 
+LatentClass calcule pour chaque paire d'indicateurs un **résidu bivarié** (*bivariate residual*, BVR) [@magidson2004; @oberski2016]. On construit le tableau croisé observé des deux indicateurs, à partir des observations qui ont répondu aux deux, puis le tableau attendu sous le modèle :
+
+$$
+E_{ab} = n \sum_{c=1}^{K} P(C=c)\,P(Y_j=a\mid C=c)\,P(Y_l=b\mid C=c).
+$$
+
+La statistique $X^2$ de Pearson compare les deux tableaux, et le résidu bivarié la ramène à ses degrés de liberté : $BVR = X^2 / ddl$, avec $ddl = (R_j-1)(R_l-1)$. Pour deux indicateurs binaires, $ddl = 1$ et le BVR se lit comme un khi-deux à un degré de liberté. Le repère usuel est $BVR > 3{,}84$, valeur critique de cette loi au seuil de 5 %. Comme les paramètres sont estimés sur les mêmes données et que plusieurs paires sont examinées, ce repère reste approximatif : il sert surtout à **classer les paires** de la plus forte à la plus faible association résiduelle.
+
+Contrairement aux résidus de profils, ce calcul ne dépend que du nombre de catégories de deux indicateurs, et non du nombre de profils possibles. Il reste donc praticable avec de nombreux indicateurs.
+
+```{r}
+#| label: tbl-bvr-fil-rouge
+#| tbl-cap: "Les quatre plus grands résidus bivariés du fil rouge pour les modèles à deux et à trois classes."
+d <- data.frame(`Paire (2 classes)` = bvr2$Paire[1:4], `BVR (2 classes)` = v(bvr2$BVR[1:4], 2),
+                `Paire (3 classes)` = bvr3$Paire[1:4], `BVR (3 classes)` = v(bvr3$BVR[1:4], 2),
+                check.names = FALSE)
+knitr::kable(d, align = "lrlr")
+```
+
+Le contraste est net. Avec deux classes, `r sum(bvr2$BVR > 3.84)` paires dépassent le repère de 3,84, la plus forte étant `r bvr2$Paire[1]` (`r v(bvr2$BVR[1], 1)`). Ces associations résiduelles sont la trace de la troisième classe manquante : le modèle à deux classes ne peut pas expliquer pourquoi `r sub(" × .*", "", bvr2$Paire[1])` et `r sub(".* × ", "", bvr2$Paire[1])` vont si souvent ensemble. Avec trois classes, le plus grand résidu bivarié tombe à `r v(bvr3$BVR[1], 2)` : la troisième classe absorbe cette association, comme la théorie le prévoit.
+
 Ces diagnostics permettent de passer d'une question sur des profils complets à une question plus ciblée :
 
 > Quelles paires d'indicateurs semblent encore liées après l'introduction des classes?
 
-![Associations résiduelles par paire d'indicateurs, dans l'onglet Indépendance locale de LatentClass. Pour ce même modèle, aucune paire ne présente de valeur de p particulièrement faible — cohérent avec l'absence de résidu important observée à la @fig-residus-patterns.](images/chap8-associations-bivariees.png){#fig-associations-bivariees fig-align="center" width="80%"}
+![Résidus bivariés (BVR) du modèle à trois classes du fil rouge et ajustement global, dans l'onglet Analyse > Indépendance locale > Associations bivariées de LatentClass. Aucune paire ne dépasse le repère de 3,84, ce qui est cohérent avec l'absence de résidu important à la @fig-residus-patterns.](images/chap8-associations-bivariees.png){#fig-associations-bivariees fig-align="center" width="90%"}
 
 ## Un exemple bivarié
 
@@ -282,7 +327,7 @@ Un problème détecté dans plusieurs profils peut devenir plus compréhensible 
 C'est leur combinaison qui produit le diagnostic le plus informatif.
 
 ::: {.callout-note title="Dans LatentClass"}
-La section **Indépendance locale** fournit deux lectures complémentaires : les résidus des profils de réponse et les associations résiduelles bivariées. Il est préférable de les interpréter ensemble plutôt que de chercher un seul nombre résumant toute l'hypothèse.
+La section **Analyse > Indépendance locale** fournit deux lectures complémentaires. L'onglet **Résidus des patrons** affiche les 20 profils les plus fréquents, ou ceux dont le résidu est le plus grand (bouton **Afficher**), avec le nombre de profils observés et possibles; un avertissement apparaît lorsque les profils possibles sont trop nombreux pour que ce tableau soit informatif. L'onglet **Associations bivariées** présente les résidus bivariés de toutes les paires, classées par ordre décroissant, ainsi que l'ajustement global $G^2$ pour mémoire. Les deux onglets portent sur le modèle choisi dans **Détails des modèles**, rappelé en haut de la page. Il est préférable de les interpréter ensemble plutôt que de chercher un seul nombre résumant toute l'hypothèse.
 :::
 
 ## Une dépendance locale peut-elle créer une classe artificielle?
@@ -298,6 +343,28 @@ La nouvelle classe peut donc sembler améliorer l'ajustement sans correspondre �
 Cette possibilité explique pourquoi le choix du nombre de classes et l'évaluation de l'indépendance locale ne sont pas deux étapes complètement indépendantes.
 
 Une solution à quatre classes peut avoir un meilleur ajustement qu'une solution à trois classes parce qu'elle capture une véritable quatrième configuration, ou parce qu'elle compense une dépendance locale non modélisée. Les diagnostics aident à distinguer ces interprétations.
+
+## Une expérience : un indicateur redondant
+
+Que se passe-t-il lorsqu'une dépendance locale est réellement présente? Pour le voir, on ajoute au fil rouge un septième indicateur, Y7, qui **recopie** Y6 dans 85 % des cas et répond au hasard autrement. Les deux indicateurs donnent la même réponse pour `r pct(dep$accord, 1)` des observations, quelle que soit la classe : c'est exactement la situation de deux questions presque identiques dans un questionnaire.
+
+```{r}
+#| label: tbl-dependance
+#| tbl-cap: "Fil rouge augmenté d'un indicateur redondant (Y7 recopie Y6) : critères de sélection."
+tb <- dep$table
+d <- data.frame(Classes = tb$K, ddl = tb$ddl, BIC = v(tb$BIC, 1),
+                Entropie = c("—", v(tb$entropie[-1], 3)),
+                `Plus petite classe` = pct(tb$petite, 1), check.names = FALSE)
+knitr::kable(d, align = "rrrrr")
+```
+
+Le résultat est instructif. Le BIC préfère désormais **`r dep$bic_best` classes**, alors que les données ont été générées avec trois classes, et cette solution affiche une entropie remarquable de `r v(dep$table$entropie[dep$bic_best], 3)`. Pourtant, ses deux classes ne décrivent presque rien d'autre que la paire redondante : la probabilité de la réponse 2 à Y6 vaut `r v(dep$p2_best["Y6", 1], 2)` dans une classe et `r v(dep$p2_best["Y6", 2], 2)` dans l'autre, et il en va de même pour Y7, alors que les autres indicateurs diffèrent peu entre les classes. La variable latente a été « capturée » par la dépendance entre Y6 et Y7.
+
+Les résidus bivariés de ce modèle trahissent le problème : la plus forte association résiduelle concerne `r dep$bvr_best$Paire[1]` (BVR = `r v(dep$bvr_best$BVR[1], 1)`), c'est-à-dire la vraie structure des classes, que le modèle n'explique plus. Cette expérience montre trois choses :
+
+- une dépendance locale ne crée pas seulement des classes artificielles; elle peut aussi **détourner** les classes de la structure recherchée;
+- une entropie élevée ne garantit pas que les classes sont pertinentes : elle mesure la netteté de la classification, pas ce que les classes représentent;
+- les profils conditionnels (deux indicateurs quasi parfaits, les autres presque plats) et les résidus bivariés permettent de détecter la situation, à condition de les examiner.
 
 ## Une classe supplémentaire ne règle pas nécessairement le problème
 
@@ -403,11 +470,13 @@ Cette distinction entre **détection et explication** est fondamentale.
 
 Une fois le modèle retenu, ouvrez la section consacrée à l'indépendance locale.
 
-Commencez par les résidus des profils de réponse. Repérez les écarts les plus importants, mais examinez également les fréquences observées et attendues. Ne vous contentez pas de compter les valeurs dépassant 1.96.
+Choisissez d'abord le modèle à examiner dans **Détails des modèles** : les deux diagnostics portent sur ce modèle.
+
+Commencez par les résidus des profils de réponse. Repérez les écarts les plus importants (bouton **Les plus grands résidus |z|**), mais examinez également les fréquences observées et attendues. Ne vous contentez pas de compter les valeurs dépassant 1.96.
 
 Cherchez ensuite une structure : certains indicateurs apparaissent-ils régulièrement dans les profils mal reproduits?
 
-Passez alors aux associations résiduelles bivariées. Vérifiez si les mêmes indicateurs ou paires ressortent.
+Passez alors aux associations résiduelles bivariées. Vérifiez si les mêmes indicateurs ou paires ressortent. Comparez enfin les diagnostics de deux modèles voisins : comme dans le fil rouge, des résidus bivariés qui disparaissent lorsqu'on ajoute une classe signalent souvent une classe manquante.
 
 Enfin, revenez au contenu substantiel des variables. Le diagnostic statistique localise l'écart; l'interprétation de cet écart exige de comprendre ce que mesurent les indicateurs.
 
@@ -431,6 +500,10 @@ Je peux identifier les endroits où le modèle représente moins bien les donné
 
 Je ne peux pas déduire automatiquement la cause d'une dépendance locale, déclarer un modèle invalide à partir d'un seul seuil dépassé ou supposer qu'ajouter une classe corrigera nécessairement le problème.
 
+::: {.callout-note title="Du diagnostic à la décision"}
+Un résidu de profil important signale un écart entre fréquence observée et attendue; une association résiduelle bivariée signale une dépendance possible entre deux indicateurs. Ces diagnostics se complètent mais ne sont pas des preuves automatiques. Lorsque les signaux sont cohérents et substantiellement importants, il convient de **réexaminer la spécification ou la solution retenue**, plutôt que d'ajouter mécaniquement une classe. Le chapitre 11 montre comment consigner ce jugement.
+:::
+
 ## Erreurs fréquentes
 
 | Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
@@ -450,7 +523,7 @@ Cette hypothèse peut être examinée empiriquement.
 
 Les résidus des profils de réponse comparent les fréquences observées aux fréquences attendues. Un résidu positif indique un profil plus fréquent que prévu; un résidu négatif indique un profil moins fréquent que prévu. Le repère $|z|>1.96$ utilisé dans LatentClass sert à attirer l'attention, et non à produire un verdict automatique.
 
-Les associations résiduelles bivariées complètent cette analyse en identifiant les paires d'indicateurs qui semblent demeurer liées après la prise en compte des classes.
+Les résidus bivariés (BVR) complètent cette analyse en identifiant les paires d'indicateurs qui semblent demeurer liées après la prise en compte des classes; le repère $BVR > 3{,}84$ sert à les classer, non à trancher. Ils restent utilisables lorsque les profils possibles sont trop nombreux pour que les résidus de profils soient informatifs.
 
 Les deux diagnostics doivent être interprétés ensemble. Une convergence entre plusieurs profils problématiques et une même paire d'indicateurs fournit une information beaucoup plus riche qu'un simple décompte de résidus importants.
 

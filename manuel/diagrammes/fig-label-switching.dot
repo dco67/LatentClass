@@ -1,0 +1,43 @@
+digraph {
+  graph [
+    layout = dot,
+    rankdir = LR,
+    nodesep = 0.5,
+    ranksep = 1.0,
+    fontname = "Arial",
+    splines = false
+  ]
+
+  node [
+    shape = box,
+    style = "rounded",
+    fontname = "Arial",
+    fontsize = 14,
+    margin = "0.18,0.12"
+  ]
+
+  subgraph cluster_est1 {
+    label = "Estimation 1"
+    fontname = "Arial"
+    fontsize = 14
+    style = "rounded"
+    color = "#666666"
+
+    A1 [label = "Classe 1\nétude régulière", style="rounded,filled", fillcolor="#D6E9C6"]
+    A2 [label = "Classe 2\nétude tardive", style="rounded,filled", fillcolor="#D9EDF7"]
+  }
+
+  subgraph cluster_est2 {
+    label = "Estimation 2 (mêmes données)"
+    fontname = "Arial"
+    fontsize = 14
+    style = "rounded"
+    color = "#666666"
+
+    B1 [label = "Classe 2\nétude régulière", style="rounded,filled", fillcolor="#D6E9C6"]
+    B2 [label = "Classe 1\nétude tardive", style="rounded,filled", fillcolor="#D9EDF7"]
+  }
+
+  A1 -> B1 [label = "  même profil", style=dashed, fontsize=11, fontname="Arial"]
+  A2 -> B2 [label = "  même profil", style=dashed, fontsize=11, fontname="Arial"]
+}

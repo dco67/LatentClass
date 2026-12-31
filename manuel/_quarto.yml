@@ -4,7 +4,15 @@ project:
 
 lang: fr
 
+crossref:
+  tbl-title: "Tableau"
+  fig-title: "Figure"
+  tbl-prefix: "tableau"
+  fig-prefix: "figure"
+
 book:
+  sidebar:
+    header: "[🖥️ Ouvrir l’application](https://shiny.dcstats.org/LatentClass/){.lien-app target=\"_blank\" style=\"display: inline-block; font-size: 1.05rem; font-weight: 600; line-height: 1.4; padding: .45rem .8rem; border-radius: .4rem; background: #0a58ca; color: #fff; text-decoration: none;\"}"
   title: "Analyse de classes latentes"
   subtitle: "Manuel de l'application LatentClass"
   author: "Daniel Coulombe"
@@ -30,6 +38,7 @@ book:
 format:
   html:
     theme: default
+    css: styles.css
     toc: true
     toc-depth: 3
     toc-title: "Contenu"
@@ -70,16 +79,16 @@ format:
 
 bibliography: references.bib
 biblio-style: apa
-csl: https://www.zotero.org/styles/apa
+csl: apa.csl
 
 execute:
   echo: true
   warning: false
   message: false
-  freeze: auto
+  freeze: false
   cache: false 
 
 knitr:
   opts_chunk:
     comment: ""
-    collapse: false
+    collapse: false

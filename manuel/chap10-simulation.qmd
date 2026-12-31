@@ -1,5 +1,18 @@
 # Apprendre avec une simulation : connaît-on vraiment les classes?
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+ex <- charger("experiences", calculer_experiences)
+m3 <- fil$models[["3"]]; tr <- fil$truth; map <- tr$map
+acc3 <- fil$per_k[["3"]]$acc; plaf <- fil$benchmark
+n_gen <- as.vector(table(factor(fil$sim$trueclass, levels = 1:3)))
+gen_p2 <- t(sapply(fil$sim$probs, function(p) p[, 2]))   # classes génératrices en colonnes
+est_p2 <- t(sapply(m3$probs, function(p) p[, 2]))        # classes estimées en colonnes
+sep <- ex$separation
+```
+
 Dans une analyse réelle, les classes latentes portent bien leur nom : elles ne sont pas observées. Nous pouvons estimer leur nombre, leurs proportions, leurs profils et les probabilités d'appartenance, mais aucune colonne cachée dans le fichier ne nous permet de vérifier directement si chaque personne possède une « vraie classe ».
 
 La simulation change radicalement cette situation. Puisque nous construisons nous-mêmes le mécanisme qui produit les données, nous connaissons la structure génératrice : le nombre de classes, leurs proportions, leurs probabilités conditionnelles et la classe utilisée pour générer chaque observation.
@@ -14,28 +27,25 @@ Cette expérience est extrêmement instructive. Elle montre que « retrouver les
 À la fin de ce chapitre, vous devriez pouvoir distinguer clairement classe génératrice, classe latente estimée et classe modale; expliquer le label switching; évaluer séparément la récupération du nombre de classes, des proportions, des profils et des appartenances individuelles; et comprendre pourquoi une classification imparfaite peut coexister avec une excellente récupération de la structure de population.
 :::
 
+## Fixer la graine ou répéter l'expérience?
+
+Dans LatentClass, la **Graine de simulation** permet de rejouer un jeu de données simulées à paramètres identiques. Le fait de retrouver exactement les mêmes observations est un contrôle de reproductibilité informatique; ce n'est pas une démonstration que le modèle retrouve correctement les classes.
+
+Pour explorer la **récupération statistique**, conservez les paramètres générateurs mais changez volontairement la graine entre plusieurs simulations. Notez pour chacune la solution retenue, ses proportions, les probabilités conditionnelles et l'incertitude des affectations. On distingue ainsi le comportement du logiciel sur une réalisation particulière de la variabilité du procédé sur plusieurs échantillons.
+
 ## Une expérience où la vérité est connue
 
-Supposons que nous décidions de générer une population comportant trois classes.
+Le fil rouge de ce manuel est exactement une telle expérience. LatentClass a généré `r nb(1000)` observations à partir de trois classes, avec six indicateurs binaires et une covariable. Le @tbl-structure-generatrice présente les paramètres utilisés.
 
-Nous fixons leurs proportions :
-
-$$
-P(C=1)=0.50,\qquad
-P(C=2)=0.30,\qquad
-P(C=3)=0.20.
-$$
-
-Nous choisissons ensuite, pour chaque classe, les probabilités conditionnelles de réponse à quatre indicateurs binaires.
-
-Par exemple :
-
-| Indicateur | Classe 1 | Classe 2 | Classe 3 |
-|---|---:|---:|---:|
-| $Y_1=1$ | 0.90 | 0.20 | 0.55 |
-| $Y_2=1$ | 0.85 | 0.15 | 0.40 |
-| $Y_3=1$ | 0.80 | 0.30 | 0.25 |
-| $Y_4=1$ | 0.10 | 0.85 | 0.60 |
+```{r}
+#| label: tbl-structure-generatrice
+#| tbl-cap: "Structure génératrice du fil rouge : proportions des classes dans la population simulée et probabilité de la réponse 2 à chaque indicateur."
+d <- data.frame(Paramètre = c("P(C = c)", paste0("P(Y", 1:6, " = 2 | C = c)")),
+                rbind(fil$sim$P, gen_p2), check.names = FALSE)
+names(d)[2:4] <- paste("Classe génératrice", 1:3)
+d[, 2:4] <- lapply(d[, 2:4], v, d = 2)
+knitr::kable(d, align = "lrrr", row.names = FALSE)
+```
 
 Ces nombres constituent la **structure génératrice**.
 
@@ -48,9 +58,9 @@ Pour chaque observation, la simulation choisit d'abord une classe selon les prop
 
 Nous pouvons alors cacher temporairement cette dernière information, ajuster la LCA, puis comparer l'estimation à la vérité génératrice.
 
-![Distribution des classes réelles pour la simulation utilisée dans ce manuel : trois classes génératrices, dont une nettement plus petite (13,2 %) que les deux autres.](images/chap10-classes-reelles.png){#fig-classes-reelles fig-align="center" width="80%"}
+![Distribution des classes génératrices du fil rouge dans l'onglet Données de LatentClass.](images/chap10-classes-reelles.png){#fig-classes-reelles fig-align="center" width="80%"}
 
-Cette classe génératrice minoritaire mérite d'être gardée en tête pour la suite du chapitre : une petite classe génératrice est, comme nous le verrons, plus difficile à récupérer distinctement dans un échantillon particulier.
+Dans l'échantillon, les trois classes génératrices comptent `r n_gen[1]`, `r n_gen[2]` et `r n_gen[3]` observations. La classe 2, la plus petite (`r pct(n_gen[2] / 1000, 1)`), mérite d'être gardée en tête pour la suite du chapitre : une petite classe est, comme nous le verrons, plus difficile à récupérer distinctement.
 
 ## Trois classes différentes dans une même simulation
 
@@ -81,7 +91,7 @@ Après estimation, l'observation possède des probabilités postérieures pour l
 Si celles-ci sont
 
 $$
-(0.18,\ 0.76,\ 0.06),
+(0{,}18,\ 0{,}76,\ 0{,}06),
 $$
 
 la classe modale est la deuxième classe estimée.
@@ -101,7 +111,7 @@ Une classe génératrice ne détermine pas un patron rigide.
 Si
 
 $$
-P(Y_1=1\mid C=1)=0.90,
+P(Y_1=1\mid C=1)=0{,}90,
 $$
 
 une observation générée dans la classe 1 peut tout de même produire
@@ -110,7 +120,7 @@ $$
 Y_1=0
 $$
 
-avec une probabilité de 0.10.
+avec une probabilité de 0,10.
 
 Sur plusieurs indicateurs, ces fluctuations peuvent s'accumuler.
 
@@ -127,7 +137,7 @@ Cette idée est peut-être l'une des plus importantes de tout le manuel.
 Supposons qu'une classe soit définie par
 
 $$
-(0.90,\ 0.85,\ 0.80,\ 0.10).
+(0{,}90,\ 0{,}85,\ 0{,}80,\ 0{,}10).
 $$
 
 Il serait incorrect de traduire cette classe par le profil déterministe
@@ -175,25 +185,19 @@ La simulation permet donc de constater que le choix de $K$ est un problème d'in
 
 ## Récupérer les proportions
 
-Supposons que les proportions génératrices soient
+Dans le fil rouge, après alignement des classes, les proportions de la population génératrice, de l'échantillon et du modèle sont les suivantes :
 
-$$
-(0.50,\ 0.30,\ 0.20).
-$$
+```{r}
+#| label: tbl-recuperation-proportions
+#| tbl-cap: "Proportions des classes du fil rouge : population génératrice, échantillon simulé et estimation du modèle à trois classes (classes génératrices dans l'ordre 1, 2, 3)."
+inv <- order(map)
+d <- data.frame(Classe = paste("Classe génératrice", 1:3),
+                Population = v(fil$sim$P, 3), Échantillon = v(n_gen / 1000, 3),
+                Estimation = v(m3$P[inv], 3), `Classe estimée` = inv, check.names = FALSE)
+knitr::kable(d, align = "lrrrr", row.names = FALSE)
+```
 
-Une estimation pourrait produire
-
-$$
-(0.48,\ 0.32,\ 0.20).
-$$
-
-La récupération est excellente.
-
-Une autre simulation issue exactement du même modèle pourrait produire
-
-$$
-(0.54,\ 0.27,\ 0.19).
-$$
+La récupération est bonne sans être parfaite. La classe génératrice 1 est surestimée (`r v(m3$P[inv][1], 3)` contre `r v(n_gen[1] / 1000, 3)` dans l'échantillon) et la plus petite classe, la classe génératrice 2, est sous-estimée (`r v(m3$P[inv][2], 3)` contre `r v(n_gen[2] / 1000, 3)`). Le modèle attribue à la classe 1 une partie des observations de la classe 2, dont le profil est le plus difficile à distinguer.
 
 Ces différences ne signifient pas nécessairement que l'estimation est mauvaise. Un échantillon fini ne contient pas exactement les proportions de la population à chaque réplication.
 
@@ -209,19 +213,21 @@ Ces trois quantités peuvent différer légèrement même lorsque tout fonctionn
 
 La récupération des profils consiste à comparer les probabilités conditionnelles estimées aux probabilités utilisées pour générer les données.
 
-Supposons que, pour la classe génératrice 1,
+Le @tbl-recuperation-profils compare, pour chaque classe génératrice, la probabilité de la réponse 2 utilisée pour la simulation et celle estimée par le modèle à trois classes.
 
-$$
-P(Y_1=1\mid C=1)=0.90.
-$$
+```{r}
+#| label: tbl-recuperation-profils
+#| tbl-cap: "Profils générateurs et profils estimés du fil rouge (probabilité de la réponse 2), après alignement des classes."
+inv <- order(map)
+d <- data.frame(Indicateur = paste0("Y", 1:6))
+for (g in 1:3) {
+  d[[paste0("G", g, " vraie")]] <- v(gen_p2[, g], 2)
+  d[[paste0("G", g, " estimée")]] <- v(est_p2[, inv[g]], 2)
+}
+knitr::kable(d, align = "lrrrrrr")
+```
 
-Le modèle pourrait estimer
-
-$$
-\widehat{P}(Y_1=1\mid C=1)=0.87.
-$$
-
-On examine de la même façon les autres indicateurs et les autres classes.
+L'écart absolu moyen entre les `r 6 * 3` probabilités générées et estimées n'est que de `r v(tr$mad, 3)`. Quelques écarts atteignent toutefois `r v(max(abs(gen_p2 - est_p2[, inv])), 2)`, surtout pour la petite classe 2.
 
 Une bonne récupération ne signifie pas que chaque probabilité estimée doit être identique à la valeur génératrice. Les paramètres sont estimés à partir d'un échantillon et comportent donc une erreur d'échantillonnage.
 
@@ -229,35 +235,13 @@ La question est plutôt de savoir si la **forme générale des profils** et leur
 
 ## Le problème immédiat : les numéros ne correspondent pas
 
-Supposons que les classes génératrices aient les profils suivants :
-
-- classe génératrice 1 : probabilités élevées sur $Y_1$, $Y_2$ et $Y_3$;
-- classe génératrice 2 : probabilités faibles sur ces indicateurs;
-- classe génératrice 3 : profil mixte.
-
-Après estimation, nous obtenons :
-
-- classe estimée 1 : profil mixte;
-- classe estimée 2 : probabilités élevées;
-- classe estimée 3 : probabilités faibles.
-
-Le modèle a peut-être récupéré presque parfaitement les trois profils.
-
-Mais les numéros sont permutés :
+C'est exactement ce qui se produit dans le fil rouge. Le @tbl-recuperation-proportions indique que la classe génératrice 1 correspond à la classe estimée `r order(map)[1]`, la classe génératrice 2 à la classe estimée `r order(map)[2]` et la classe génératrice 3 à la classe estimée `r order(map)[3]` :
 
 $$
-G_1\leftrightarrow E_2,
+G_1\leftrightarrow E_{`r order(map)[1]`},\qquad G_2\leftrightarrow E_{`r order(map)[2]`},\qquad G_3\leftrightarrow E_{`r order(map)[3]`}.
 $$
 
-$$
-G_2\leftrightarrow E_3,
-$$
-
-$$
-G_3\leftrightarrow E_1.
-$$
-
-Une comparaison directe des numéros donnerait l'impression d'un échec spectaculaire.
+Si l'on comparait directement les numéros, les observations de la classe génératrice 2, rangées pour la plupart dans la classe estimée `r order(map)[2]`, sembleraient mal classées, et celles de la classe génératrice 3 aussi. Une comparaison directe des numéros donnerait l'impression d'un échec spectaculaire.
 
 ## Le label switching
 
@@ -301,7 +285,7 @@ Une fois la meilleure permutation déterminée, on peut comparer les paramètres
 
 ## Dans LatentClass : la permutation est prise en compte
 
-Lorsque les données sont simulées et que le nombre de classes estimé correspond au nombre de classes génératrices, LatentClass peut comparer la classification estimée à la classe génératrice en tenant compte d'une permutation des étiquettes.
+Lorsque les données sont simulées et que le nombre de classes estimé correspond au nombre de classes génératrices, LatentClass compare la classification estimée à la classe génératrice en tenant compte d'une permutation des étiquettes. La permutation retenue est celle qui maximise le nombre d'observations concordantes; elle est trouvée par un algorithme d'affectation, sans essayer une à une toutes les permutations. L'onglet **Prédictions** compare aussi les profils générateurs et estimés, appariés cette fois selon la proximité des profils.
 
 Cette étape est essentielle.
 
@@ -309,9 +293,9 @@ Sans elle, une solution statistiquement parfaite mais numérotée différemment 
 
 Le traitement du label switching ne modifie pas les données et n'améliore pas artificiellement l'estimation. Il reconnaît seulement l'arbitraire des numéros de classes.
 
-![Comparaison entre classes prédites et classes réelles après alignement des étiquettes, pour une simulation où le nombre de classes estimé (3) correspond au nombre de classes génératrices (3). L'exactitude globale peut alors être calculée directement.](images/chap10-alignement-etiquettes.png){#fig-alignement-etiquettes fig-align="center" width="70%"}
+![Profils générateurs et profils estimés du fil rouge dans l'onglet Prédictions de LatentClass : appariement des classes estimées aux classes génératrices, proportions et probabilités conditionnelles.](images/chap10-alignement-etiquettes.png){#fig-alignement-etiquettes fig-align="center" width="70%"}
 
-Dans cet exemple, la classification correcte atteint 74,5 % après alignement — un résultat honorable, mais qui rappelle qu'une bonne récupération de la structure ne garantit pas une classification individuelle parfaite. Vous en verrez un autre exemple un peu plus loin dans ce chapitre, lorsque le nombre de classes estimé ne correspondra pas au nombre génératrice : la logique de correspondance reste la même, qu'il y ait ou non égalité des décomptes.
+Pour le fil rouge, la classification correcte atteint `r pct(acc3$accuracy, 1)` après alignement : un résultat honorable, mais qui rappelle qu'une bonne récupération de la structure ne garantit pas une classification individuelle parfaite.
 
 ## Récupérer les appartenances individuelles
 
@@ -331,7 +315,21 @@ Si elles correspondent, l'observation est correctement classifiée relativement 
 
 Sinon, elle est classifiée dans une autre classe.
 
-On peut calculer une proportion de concordance globale ou construire une matrice de classification.
+On peut calculer une proportion de concordance globale ou construire une matrice de classification, comme le @tbl-matrice-classification-sim.
+
+```{r}
+#| label: tbl-matrice-classification-sim
+#| tbl-cap: "Classes modales et classes génératrices du fil rouge, après alignement des étiquettes (modèle à trois classes)."
+t3 <- as.matrix(acc3$table)
+d <- data.frame(`Classe modale` = paste("Classe", 1:3), unclass(t3), check.names = FALSE)
+names(d)[2:4] <- paste("Génératrice", 1:3)
+d$Total <- rowSums(t3)
+d <- rbind(d, data.frame(`Classe modale` = "Total", t(colSums(t3)), Total = sum(t3), check.names = FALSE) |>
+             stats::setNames(names(d)))
+knitr::kable(d, align = "lrrrr", row.names = FALSE)
+```
+
+La diagonale contient les `r sum(diag(t3))` observations correctement classées. La classe génératrice 2 est la plus mal récupérée : seules `r t3[2, 2]` de ses `r colSums(t3)[2]` observations (`r pct(t3[2, 2] / colSums(t3)[2], 0)`) sont rangées dans la classe correspondante.
 
 Mais cette comparaison doit être interprétée avec prudence, car elle mesure une propriété plus exigeante que la récupération des paramètres de population.
 
@@ -342,7 +340,7 @@ Imaginons que nous connaissions exactement les vrais paramètres générateurs. 
 Pour une observation générée dans la classe 1, le profil produit conduit néanmoins aux probabilités postérieures
 
 $$
-(0.43,\ 0.52,\ 0.05).
+(0{,}43,\ 0{,}52,\ 0{,}05).
 $$
 
 La règle modale attribue cette observation à la classe 2.
@@ -355,6 +353,8 @@ Il existe donc une **erreur de classification irréductible** dès que les class
 
 Cette observation change profondément la façon d'interpréter une « précision de classification » en simulation.
 
+LatentClass mesure cette erreur irréductible par le **plafond de classification** (chapitre 3) : on classe les observations à l'aide des vrais paramètres générateurs, puis on compte les classifications correctes. Pour le fil rouge, ce plafond est de `r pct(plaf$accuracy, 1)`. Même le modèle parfait se tromperait donc pour `r pct(1 - plaf$accuracy, 1)` des observations. Le modèle estimé, avec `r pct(acc3$accuracy, 1)`, n'est qu'à `r v(100 * (plaf$accuracy - acc3$accuracy), 1)` points de ce maximum : l'essentiel de l'erreur de classification vient du chevauchement des classes, non de l'estimation.
+
 ## Séparation parfaite et séparation imparfaite
 
 Considérons deux scénarios.
@@ -362,13 +362,13 @@ Considérons deux scénarios.
 Dans le premier, les classes possèdent des probabilités presque opposées :
 
 $$
-(0.95,\ 0.95,\ 0.05,\ 0.05)
+(0{,}95,\ 0{,}95,\ 0{,}05,\ 0{,}05)
 $$
 
 contre
 
 $$
-(0.05,\ 0.05,\ 0.95,\ 0.95).
+(0{,}05,\ 0{,}05,\ 0{,}95,\ 0{,}95).
 $$
 
 La plupart des observations seront faciles à distinguer.
@@ -376,13 +376,13 @@ La plupart des observations seront faciles à distinguer.
 Dans le second :
 
 $$
-(0.70,\ 0.65,\ 0.40,\ 0.35)
+(0{,}70,\ 0{,}65,\ 0{,}40,\ 0{,}35)
 $$
 
 contre
 
 $$
-(0.55,\ 0.50,\ 0.45,\ 0.40).
+(0{,}55,\ 0{,}50,\ 0{,}45,\ 0{,}40).
 $$
 
 Les profils sont beaucoup plus proches.
@@ -390,6 +390,21 @@ Les profils sont beaucoup plus proches.
 Même avec un grand échantillon permettant d'estimer précisément les paramètres, la classification individuelle restera plus incertaine dans le deuxième scénario.
 
 Augmenter $N$ améliore l'estimation de la structure de population. Cela ne fait pas nécessairement disparaître le chevauchement intrinsèque entre les classes.
+
+Les réglages de séparation de LatentClass permettent de le vérifier (@tbl-separation-recuperation). Avec les mêmes `r nb(1000)` observations, le plafond de classification passe de `r pct(sep$acc_true[1], 0)` pour une séparation élevée à `r pct(sep$acc_true[3], 0)` pour une séparation faible.
+
+```{r}
+#| label: tbl-separation-recuperation
+#| tbl-cap: "Récupération selon la séparation des classes (N = 1 000, six indicateurs binaires, trois classes génératrices)."
+d <- data.frame(Séparation = c("Élevée", "Moyenne", "Faible"),
+                `Classes (BIC)` = sep$bic_best,
+                `Plafond d'exactitude` = pct(sep$acc_true, 1),
+                `Exactitude du modèle à 3 classes` = pct(sep$acc_est, 1),
+                `Écart moyen des profils` = v(sep$mad, 3), check.names = FALSE)
+knitr::kable(d, align = "lrrrr", row.names = FALSE)
+```
+
+Avec une séparation faible, le BIC ne retient qu'une classe : les données ne contiennent plus assez d'information pour justifier trois classes, même si la population simulée en comporte bien trois.
 
 ## Taille d'échantillon et récupération
 
@@ -407,14 +422,16 @@ Si deux classes sont presque identiques, elles demeurent difficiles à distingue
 
 La quantité d'information dépend donc à la fois du nombre d'observations et de la **qualité de la séparation produite par les indicateurs**.
 
+L'expérience du chapitre 3 (@tbl-taille-echantillon) l'illustre. Avec une séparation moyenne, le BIC ne retient que `r ex$taille$bic_best[1]` classes pour N = 200 et N = 500, puis trois classes à partir de N = `r nb(1000)`. L'écart moyen entre profils générés et estimés diminue de `r v(ex$taille$mad[1], 3)` à `r v(ex$taille$mad[4], 3)` entre N = 200 et N = `r nb(2000)`. Le plafond de classification, lui, reste autour de `r pct(mean(ex$taille$acc_true), 0)` : il dépend de la séparation, non de la taille de l'échantillon.
+
 ## Les petites classes sont plus difficiles à récupérer
 
 Supposons une population avec
 
 $$
-P(C=1)=0.70,\qquad
-P(C=2)=0.25,\qquad
-P(C=3)=0.05.
+P(C=1)=0{,}70,\qquad
+P(C=2)=0{,}25,\qquad
+P(C=3)=0{,}05.
 $$
 
 Dans un échantillon de 200 personnes, la troisième classe représente en moyenne seulement une dizaine d'observations.
@@ -439,7 +456,7 @@ Les probabilités postérieures peuvent alors devenir moins nettes.
 
 À l'échelle de l'échantillon, une quantité importante de données manquantes peut également réduire la précision avec laquelle certains paramètres sont estimés.
 
-La simulation permet de faire varier ce pourcentage et d'observer les conséquences, tout en gardant connue la structure génératrice.
+La simulation permet de faire varier ce pourcentage et d'observer les conséquences, tout en gardant connue la structure génératrice. Dans l'expérience du chapitre 3 (@tbl-manquants), le BIC retient encore trois classes avec `r ex$manquants$pct[2]` % de valeurs manquantes, mais seulement `r ex$manquants$bic_best[3]` à partir de `r ex$manquants$pct[3]` %. Avec `r ex$manquants$pct[4]` % de valeurs manquantes par indicateur, seules `r ex$manquants$n_complete[4]` observations sur `r nb(1000)` ont répondu aux six indicateurs.
 
 Il faut toutefois éviter d'en tirer une règle universelle. L'effet dépend de la quantité de données manquantes, de leur répartition, des indicateurs concernés et du mécanisme de non-réponse.
 
@@ -560,25 +577,12 @@ L'objectif n'est pas de chercher une combinaison qui fasse « échouer » le log
 
 ## Un exemple de récupération complète
 
-Supposons que 800 observations soient générées à partir de trois classes.
+Rassemblons les résultats du fil rouge.
 
-Les proportions génératrices sont
-
-$$
-(0.50,\ 0.30,\ 0.20).
-$$
-
-Après comparaison des modèles, la solution à trois classes est retenue.
-
-Les proportions estimées, après alignement des classes, sont
-
-$$
-(0.48,\ 0.31,\ 0.21).
-$$
-
-Les probabilités conditionnelles estimées sont très proches des profils générateurs, avec des écarts généralement inférieurs à 0.05.
-
-La classification modale correspond à la classe génératrice pour 86 % des observations.
+- **Nombre de classes.** Le BIC retient trois classes (chapitre 5), comme la structure génératrice. Le CAIC en préférait deux.
+- **Proportions.** Les proportions estimées s'écartent de moins de cinq points de pourcentage des proportions de l'échantillon (@tbl-recuperation-proportions); la plus petite classe est sous-estimée.
+- **Profils.** L'écart absolu moyen entre probabilités générées et estimées est de `r v(tr$mad, 3)` (@tbl-recuperation-profils).
+- **Appartenances.** La classification modale correspond à la classe génératrice pour `r pct(acc3$accuracy, 1)` des observations, alors que le plafond est de `r pct(plaf$accuracy, 1)`.
 
 ### Qu'est-ce que je regarde?
 
@@ -586,7 +590,7 @@ Quatre niveaux de récupération : nombre de classes, proportions, profils condi
 
 ### Comment dois-je le lire?
 
-Le bon nombre de classes est sélectionné. Les proportions et les profils sont très bien reproduits. La classification individuelle est également bonne, mais imparfaite.
+Le bon nombre de classes est sélectionné par le BIC. Les proportions et les profils sont bien reproduits. La classification individuelle est nettement imparfaite, mais presque aussi bonne que celle du modèle parfait.
 
 ### Qu'est-ce que je peux conclure?
 
@@ -594,9 +598,9 @@ Dans cet échantillon simulé, la LCA a très bien récupéré la structure gén
 
 ### Qu'est-ce que je ne peux pas conclure?
 
-On ne peut pas conclure que les 14 % de discordances correspondent nécessairement à des erreurs d'estimation. Une partie peut être inévitable en raison du chevauchement entre les classes.
+On ne peut pas conclure que les `r pct(1 - acc3$accuracy, 1)` de discordances correspondent à des erreurs d'estimation. Le plafond montre qu'environ `r pct(1 - plaf$accuracy, 0)` des observations seraient mal classées même avec les vrais paramètres.
 
-On ne peut pas non plus conclure qu'une performance de 86 % se reproduira dans tous les échantillons issus du même mécanisme.
+On ne peut pas non plus conclure qu'une performance de `r pct(acc3$accuracy, 1)` se reproduira dans tous les échantillons issus du même mécanisme.
 
 Enfin, cette expérience ne signifie pas qu'une analyse réelle permettra de savoir si les classes estimées sont les « vraies classes », puisque la vérité génératrice n'y sera jamais observable.
 
@@ -612,9 +616,9 @@ Le résultat ne doit pas être interprété comme une preuve que le BIC est déf
 
 Une méthode de sélection travaille à partir des données observées, pas à partir de notre connaissance privilégiée du mécanisme générateur.
 
-La @fig-comparaison-generatrice-estimee illustre exactement ce cas : les données ont été simulées avec trois classes génératrices, mais le modèle sélectionné n'en retient que deux. Une exactitude globale simple ne peut donc pas être calculée directement — il n'existe pas de correspondance un à un entre deux classes estimées et trois classes génératrices —, mais la matrice de correspondance brute reste disponible et montre comment les observations des trois classes génératrices se répartissent entre les deux classes estimées.
+Le fil rouge offre lui-même un exemple : le CAIC y retient deux classes alors que les données en contiennent trois (chapitre 5). La @fig-comparaison-generatrice-estimee montre ce qui se passe lorsqu'on interprète le modèle à deux classes. Une exactitude globale simple ne peut donc pas être calculée directement — il n'existe pas de correspondance un à un entre deux classes estimées et trois classes génératrices —, mais la matrice de correspondance brute reste disponible et montre comment les observations des trois classes génératrices se répartissent entre les deux classes estimées. La classe estimée 2 regroupe l'essentiel de la classe génératrice 3 (460 observations sur 572), tandis que la classe estimée 1 réunit la plupart des observations des classes génératrices 1 et 2 (218 et 125). Le modèle à deux classes fusionne donc deux classes génératrices; il ne les fait pas disparaître.
 
-![Comparaison entre classes prédites et classes réelles lorsque le nombre de classes estimé (2) diffère du nombre de classes génératrices (3).](images/chap10-comparaison-generatrice-estimee.png){#fig-comparaison-generatrice-estimee fig-align="center" width="75%"}
+![Statistiques des prédictions pour le modèle à deux classes du fil rouge : avec deux classes estimées et trois classes génératrices, LatentClass affiche la matrice de correspondance brute.](images/chap10-comparaison-generatrice-estimee.png){#fig-comparaison-generatrice-estimee fig-align="center" width="75%"}
 
 ## Et si le modèle sélectionne trop de classes?
 
@@ -652,7 +656,7 @@ La simulation ne sert pas seulement à montrer que la LCA fonctionne. Elle montr
 
 Imaginez deux chercheurs analysant le même échantillon simulé.
 
-Le premier regarde uniquement la classification individuelle et constate 14 % de discordances. Il conclut que le modèle est médiocre.
+Le premier regarde uniquement la classification individuelle et constate `r pct(1 - acc3$accuracy, 0)` de discordances. Il conclut que le modèle est médiocre.
 
 Le deuxième regarde uniquement les profils estimés, qui sont presque identiques aux profils générateurs. Il conclut que le modèle est parfait.
 
@@ -664,7 +668,11 @@ Il n'existe aucune contradiction.
 
 La question « la LCA a-t-elle bien fonctionné? » doit toujours être remplacée par une question plus précise :
 
-> **Qu'est-ce que voulons-nous qu'elle récupère?**
+> **Que voulons-nous qu'elle récupère?**
+
+::: {.callout-tip title="Une expérience complémentaire à réaliser"}
+Reprenez le même scénario générateur en fixant **d'abord** une graine de simulation pour vérifier que les données se reproduisent, puis en utilisant plusieurs graines de simulation distinctes pour apprécier la variabilité entre échantillons. Pour chaque échantillon, refaites l'estimation avec la graine d'estimation documentée. Notez séparément le nombre de classes sélectionné, la proximité des profils générateurs et estimés, et la qualité de classification. Ces trois indicateurs ne répondent pas à la même question.
+:::
 
 ## Erreurs fréquentes
 
@@ -694,6 +702,13 @@ La taille d'échantillon, la séparation entre les classes, leur fréquence et l
 Enfin, une simulation unique constitue une démonstration pédagogique, pas une évaluation générale de la méthode. Une étude systématique demanderait de répéter le processus selon une logique de Monte-Carlo.
 
 Nous disposons maintenant de toutes les pièces nécessaires pour réaliser une analyse complète. Le dernier chapitre réunira l'ensemble du parcours dans **LatentClass** : partir d'une question, préparer ou simuler les données, comparer les modèles, retenir une solution, interpréter les classes, examiner la classification, diagnostiquer l'indépendance locale, analyser les covariables et formuler une conclusion qui respecte les limites du modèle.
+
+::: {.callout-note title="Deux chapitres, deux questions complémentaires"}
+- **Dans ce chapitre 10**, la vérité génératrice est connue : la question est de savoir *ce que l'analyse parvient à récupérer*, et de distinguer estimation des profils et classification individuelle.
+- **Au chapitre 11**, nous cachons d'abord cette vérité pour mener une analyse comme avec des données réelles : la question est de savoir *comment justifier une décision* avant de comparer ensuite le résultat à la structure génératrice.
+
+Une même simulation peut donc servir à deux apprentissages différents. Évitez de consulter les classes génératrices pour choisir le nombre de classes au chapitre 11 : vous donneriez au modèle une information dont on ne dispose pas dans une véritable recherche.
+:::
 
 ## Vérifiez votre compréhension
 

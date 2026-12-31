@@ -1,5 +1,16 @@
 # Simuler et préparer les données
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+ex <- charger("experiences", calculer_experiences)
+m3 <- fil$models[["3"]]
+n_pat_obs <- nrow(m3$predcell)
+ta <- ex$taille
+ma <- ex$manquants
+```
+
 Une analyse de classes latentes ne peut être meilleure que les indicateurs sur lesquels elle repose. Avant de comparer des modèles à deux, trois ou quatre classes, il faut donc se demander ce que représentent les variables observées, comment leurs catégories sont définies et si elles peuvent raisonnablement révéler les profils que l'on cherche à étudier.
 
 Ce chapitre poursuit deux objectifs complémentaires. Le premier est pratique : comprendre comment organiser et préparer des données catégorielles pour une LCA. Le second est pédagogique : utiliser la simulation pour observer une situation exceptionnelle dans laquelle les classes ayant réellement généré les données sont connues. Cette connaissance permettra plus tard de distinguer beaucoup plus clairement la structure génératrice, les classes estimées et la classification des observations.
@@ -106,6 +117,18 @@ La séparation entre les classes joue également un rôle. Si deux classes poss�
 
 La présence de petites classes augmente encore la difficulté. Une classe représentant 5 % de la population ne fournit qu'environ 25 observations dans un échantillon de 500, en moyenne. Même si l'estimation n'est pas fondée sur une attribution rigide de ces 25 personnes, l'information disponible sur cette composante demeure limitée.
 
+Une petite expérience avec LatentClass le montre. Quatre échantillons de tailles différentes ont été simulés à partir d'une même structure à trois classes **moyennement séparées** (six indicateurs binaires), puis analysés avec les réglages habituels.
+
+```{r}
+#| label: tbl-taille-echantillon
+#| tbl-cap: "Effet de la taille de l'échantillon (trois classes génératrices moyennement séparées, six indicateurs binaires). « Écart des profils » : écart absolu moyen entre les probabilités conditionnelles estimées (modèle à trois classes) et celles qui ont généré les données."
+d <- data.frame(N = nb(ta$N), `Classes retenues par le BIC` = ta$bic_best,
+                `Écart des profils` = v(ta$mad, 3), check.names = FALSE)
+knitr::kable(d, align = "rcc")
+```
+
+Avec `r nb(ta$N[1])` ou `r nb(ta$N[2])` observations, le BIC préfère une solution à `r ta$bic_best[1]` classes, même si les données proviennent de trois classes : l'échantillon ne contient pas assez d'information pour justifier la troisième. À partir de `r nb(ta$N[3])` observations, la structure à trois classes est retenue, et les profils estimés se rapprochent des profils générateurs à mesure que $N$ augmente.
+
 Il est donc préférable de penser la taille d'échantillon en fonction de la **complexité et de la difficulté du problème**, plutôt que d'appliquer une règle universelle.
 
 ## Les profils de réponse possibles
@@ -140,7 +163,7 @@ $$
 
 profils théoriquement possibles.
 
-Dans un échantillon de 500 personnes, plusieurs de ces profils peuvent alors ne jamais être observés. Cela n'empêche pas nécessairement l'estimation d'un modèle, mais cela montre pourquoi le nombre d'indicateurs, le nombre de catégories et la taille de l'échantillon doivent être considérés conjointement.
+Dans un échantillon de 500 personnes, plusieurs de ces profils peuvent alors ne jamais être observés. Le fil rouge, avec six indicateurs binaires, compte $2^6 = 64$ profils possibles; parmi ses `r nb(fil$settings$N)` observations, `r n_pat_obs` profils différents apparaissent au moins une fois. Cela n'empêche pas nécessairement l'estimation d'un modèle, mais cela montre pourquoi le nombre d'indicateurs, le nombre de catégories et la taille de l'échantillon doivent être considérés conjointement.
 
 ## Indicateurs et covariables : deux rôles différents
 
@@ -159,7 +182,7 @@ Cette distinction répond à deux questions différentes :
 Mélanger ces deux rôles change la signification du modèle. Une variable utilisée comme indicateur participe à la définition des classes; une variable utilisée ensuite comme covariable ne joue pas ce rôle.
 
 ::: {.callout-note title="Dans LatentClass"}
-Lors de l'analyse, LatentClass permet de sélectionner les variables catégorielles qui servent d'**indicateurs LCA** et, séparément, les variables qui seront traitées comme **covariables**. Cette distinction n'est pas seulement une organisation de l'interface : elle correspond à deux fonctions statistiques différentes.
+Lors de l'analyse, LatentClass permet de sélectionner les variables catégorielles qui servent d'**indicateurs LCA** et, séparément, les variables qui seront traitées comme **covariables**. Cette distinction n'est pas seulement une organisation de l'interface : elle correspond à deux fonctions statistiques différentes. La liste des covariables ne propose que des variables numériques qui ne sont pas déjà utilisées comme indicateurs; elle se met à jour lorsque vous modifiez la sélection des indicateurs.
 :::
 
 ## Les données manquantes
@@ -172,7 +195,27 @@ Les données manquantes réduisent l'information disponible sur certains profils
 
 Le traitement statistique précis des valeurs manquantes dépend du modèle et du logiciel utilisés. Il faut donc éviter une affirmation générale comme « la LCA règle automatiquement le problème des données manquantes ». La qualité de l'inférence dépend notamment du mécanisme de non-réponse et de la façon dont le logiciel traite les observations incomplètes.
 
-Dans la simulation de LatentClass, il est possible d'introduire un pourcentage de valeurs manquantes. Cette fonction est particulièrement utile pédagogiquement : elle permet d'observer comment la diminution de l'information disponible peut affecter la récupération des classes et l'incertitude de classification.
+Une approche simple, mais coûteuse, consiste à éliminer toute observation incomplète (*suppression par liste*). Avec plusieurs indicateurs, elle peut faire disparaître une grande partie de l'échantillon, même lorsque chaque valeur manquante est rare. LatentClass procède autrement : une observation partiellement incomplète est **conservée**, et ses réponses disponibles contribuent à la vraisemblance. Ce traitement par maximum de vraisemblance est valide lorsque les données manquent au hasard (*MAR*), c'est-à-dire lorsque la probabilité qu'une réponse manque ne dépend pas de la réponse elle-même une fois les réponses observées prises en compte [@little2019]. Seules les observations qui n'ont répondu à **aucun** indicateur sont exclues, puisqu'elles n'apportent aucune information sur les classes.
+
+Dans la simulation de LatentClass, il est possible d'introduire un pourcentage de valeurs manquantes, réparties au hasard. Le @tbl-manquants montre ce qui se passe avec une structure à trois classes moyennement séparées et `r nb(ma$N[1])` observations.
+
+```{r}
+#| label: tbl-manquants
+#| tbl-cap: "Effet des valeurs manquantes (réparties au hasard) sur une structure à trois classes moyennement séparées, N = 1 000."
+d <- data.frame(`Valeurs manquantes` = paste0(ma$pct, " %"),
+                `Observations complètes` = nb(ma$n_complete),
+                `Observations analysées` = nb(ma$n_used),
+                `Classes retenues par le BIC` = ma$bic_best,
+                `Exactitude (3 classes)` = pct(ma$acc_est, 1),
+                check.names = FALSE)
+knitr::kable(d, align = "rrrcc")
+```
+
+Avec `r ma$pct[3]` % de valeurs manquantes par réponse, seules `r nb(ma$n_complete[3])` observations sur `r nb(ma$N[3])` sont complètes : une suppression par liste aurait éliminé plus des deux tiers de l'échantillon. Grâce au traitement par maximum de vraisemblance, les `r nb(ma$n_used[3])` observations sont analysées. L'information perdue se fait néanmoins sentir : le BIC ne retient plus que `r ma$bic_best[3]` classes, parce que les réponses disponibles ne suffisent plus à justifier la troisième.
+
+::: {.callout-note title="Dans LatentClass"}
+Sous le tableau de l'onglet **Ajustement du modèle**, l'application indique combien d'observations sont analysées, combien sont complètes et combien sont partiellement incomplètes. Notez que les résidus des patrons de réponse (chapitre 8) ne portent que sur les observations complètes.
+:::
 
 ## Pourquoi simuler des données?
 
@@ -196,47 +239,8 @@ Lors de l'estimation, nous observons les réponses et cherchons les paramètres 
 
 Lors de la simulation, nous fixons d'abord les paramètres, puis nous produisons les réponses.
 
-```{dot}
-//| label: fig-simulation-vs-estimation
-//| fig-cap: "La simulation inverse le sens habituel de l'estimation."
-//| fig-align: center
-//| echo: false
-
-digraph {
-  graph [
-    layout = dot,
-    rankdir = LR,
-    nodesep = 0.6,
-    ranksep = 0.9,
-    fontname = "Arial",
-    splines = false
-  ]
-
-  node [
-    shape = box,
-    style = "rounded",
-    fontname = "Arial",
-    fontsize = 15,
-    margin = "0.2,0.14"
-  ]
-
-  edge [
-    arrowsize = 1.0,
-    penwidth = 1.4
-  ]
-
-  E1 [label = "Données observées", style="rounded,filled", fillcolor="#D9EDF7"]
-  E2 [label = "Paramètres estimés", style="rounded,filled", fillcolor="#D9EDF7"]
-  E1 -> E2 [label = "  Estimation", fontname="Arial", fontsize=13]
-
-  S1 [label = "Paramètres fixés", style="rounded,filled", fillcolor="#D6E9C6"]
-  S2 [label = "Données générées", style="rounded,filled", fillcolor="#D6E9C6"]
-  S1 -> S2 [label = "  Simulation", fontname="Arial", fontsize=13]
-
-  { rank = same; E1; S1 }
-  { rank = same; E2; S2 }
-}
-```
+<!-- Diagramme : source dans diagrammes/fig-simulation-vs-estimation.dot, image produite par « dot -Tpng -Gdpi=200 » -->
+![La simulation inverse le sens habituel de l'estimation.](images/fig-simulation-vs-estimation.png){#fig-simulation-vs-estimation fig-align="center" width="85%"}
 
 Le processus conceptuel peut être résumé ainsi.
 
@@ -261,6 +265,16 @@ $$
 elle a 90 % de chances d'obtenir la réponse 1 sur cet indicateur. Une autre observation de la même classe peut tout de même obtenir la réponse 0. Les classes déterminent des **probabilités**, et non des profils rigides.
 
 C'est précisément pour cette raison que deux personnes appartenant à la même classe génératrice peuvent avoir des réponses différentes.
+
+## Reproduire une simulation dans LatentClass
+
+Le panneau **Données → Simuler des données** comporte le champ **Graine de simulation** (valeur initiale : `20261215`). Cette graine fixe la suite des tirages pseudo-aléatoires utilisée pour produire les proportions génératrices, les réponses et, le cas échéant, les covariables et les valeurs manquantes.
+
+Pour une vérification simple, définissez un ensemble de paramètres, notez la graine, puis cliquez sur **Simuler les données**. Répétez l'opération sans modifier ni paramètres ni graine : dans un même environnement R, le jeu généré devrait être identique. Changez ensuite uniquement la graine : vous obtenez normalement une autre réalisation aléatoire du scénario.
+
+Il faut distinguer deux objets : **rejouer exactement une réalisation** avec la même graine et **étudier la variabilité d'échantillonnage** en générant plusieurs réalisations avec des graines différentes. La seconde démarche est nécessaire pour évaluer la robustesse des conclusions à de nouveaux échantillons.
+
+La graine de simulation ne contrôle pas les départs aléatoires de l'estimation : un autre champ, **Graine de l'estimation**, se trouve dans l'onglet **Analyse** (chapitre 4).
 
 ## Une classe n'est pas un patron de réponses fixe
 
@@ -306,16 +320,12 @@ Une observation générée dans la classe 2 peut présenter, par hasard, un prof
 
 ## Le problème des étiquettes de classes
 
-Supposons que nous simulions trois classes appelées 1, 2 et 3. Après estimation, le logiciel trouve trois profils pratiquement identiques aux profils générateurs, mais les appelle 2, 3 et 1.
+Les numéros de classes sont arbitraires : une solution estimée peut représenter les mêmes profils qu'une simulation en leur attribuant d'autres numéros. Ce **label switching** n'est pas en soi une erreur d'estimation.
 
-Une comparaison naïve des numéros ferait croire que la classification est très mauvaise.
+Pour comparer des classes génératrices et estimées, il faut d'abord apparier leurs profils plutôt que leurs numéros. Le chapitre 10 explique comment effectuer cet appariement et comment distinguer récupération des profils et exactitude des classifications individuelles.
 
-En réalité, les numéros des classes n'ont aucune signification intrinsèque. Le modèle peut permuter les étiquettes sans changer sa vraisemblance ni son interprétation statistique. C'est le phénomène de **label switching** présenté au chapitre précédent.
-
-Pour comparer une solution estimée à une structure simulée, il faut donc d'abord faire correspondre les classes selon leurs profils, et non selon leurs numéros.
-
-::: {.callout-important title="Simulation et vérité connue"}
-La simulation permet de connaître les classes génératrices, mais elle ne donne pas une signification particulière aux numéros 1, 2, 3, etc. Une récupération correcte des classes doit être évaluée après avoir tenu compte d'une éventuelle permutation des étiquettes.
+::: {.callout-important title="Ne pas confondre les numéros et les profils"}
+Une classe génératrice numérotée 1 n'est pas nécessairement la classe estimée numérotée 1. La comparaison des appartenances individuelles doit tenir compte d'une permutation possible des étiquettes.
 :::
 
 ## Que signifie « récupérer » les classes?
@@ -340,6 +350,13 @@ LatentClass permet de générer directement des données adaptées à l'apprenti
 
 L'application génère ensuite une structure latente comprenant des proportions de classes et des probabilités conditionnelles de réponse. Puisque la classe génératrice de chaque observation est conservée, elle pourra être utilisée plus tard pour comparer la structure connue à la solution estimée.
 
+Le réglage **Séparation des classes** contrôle la netteté de cette structure :
+
+- **Aléatoire** : les probabilités conditionnelles sont tirées au hasard (réglage du fil rouge);
+- **Bien séparées**, **moyennement séparées** ou **peu séparées** : dans chaque classe, une réponse dominante a, pour chaque indicateur, une probabilité d'environ 0,90, 0,75 ou 0,60, et deux classes diffèrent toujours sur au moins le tiers des indicateurs.
+
+L'onglet **Infos de simulation** affiche aussi un **plafond de classification** : l'entropie et l'exactitude qu'obtiendrait un modèle utilisant les vrais paramètres. Aucun modèle estimé ne peut classer les observations mieux que ce plafond. Pour le fil rouge, l'exactitude maximale est de `r pct(fil$benchmark$accuracy)` : près d'une observation sur cinq ne pourrait être correctement classée même par le modèle parfait. Nous reviendrons sur ce plafond aux chapitres 7 et 10.
+
 Cette possibilité est particulièrement utile pour apprendre à distinguer deux situations :
 
 - avec des **données simulées**, une structure génératrice existe et nous la connaissons;
@@ -356,6 +373,8 @@ Avant d'importer des données pour une LCA, quelques vérifications simples évi
 Chaque ligne doit correspondre à l'unité statistique pertinente. Les indicateurs destinés à définir les classes doivent être clairement identifiés et leurs catégories doivent être codées de manière cohérente.
 
 Il faut également examiner les fréquences des catégories, repérer les valeurs impossibles ou les codes spéciaux, et distinguer les véritables valeurs manquantes des catégories ayant un sens substantiel.
+
+LatentClass accepte les fichiers CSV, Excel, Stata et SPSS. Un indicateur doit compter entre 2 et 10 catégories observées; s'il est numérique, ses codes doivent être des entiers de 0 à 9. À l'importation, l'application présélectionne comme indicateurs les colonnes qui respectent ces conditions; les autres variables numériques deviennent disponibles comme covariables. Cette présélection n'est qu'un point de départ : c'est à vous de décider quelles variables définissent les classes.
 
 Les variables qui ne doivent pas définir les classes ne devraient pas être sélectionnées comme indicateurs simplement parce qu'elles sont présentes dans le fichier. Une variable d'identification, par exemple, n'a aucune raison d'entrer dans le modèle. Une covariable destinée à une analyse ultérieure doit également être distinguée des indicateurs.
 
@@ -380,7 +399,7 @@ Cette vérification n'est pas une formalité. Elle détermine en grande partie l
 
 Pour une première exploration pédagogique, la simulation constitue généralement le point de départ le plus instructif.
 
-Une stratégie simple consiste à générer un échantillon de taille modérée avec quelques indicateurs catégoriels et un petit nombre de classes. Il est préférable, au début, de ne pas introduire simultanément beaucoup de données manquantes et de covariables. L'objectif est d'abord de comprendre la relation entre la structure génératrice et les réponses observées.
+Une stratégie simple consiste à générer un échantillon de taille modérée avec quelques indicateurs catégoriels, un petit nombre de classes et des classes **bien séparées**. Il est préférable, au début, de ne pas introduire simultanément beaucoup de données manquantes et de covariables. Une fois cette situation favorable comprise, passez aux classes moyennement puis peu séparées : vous verrez la tâche du modèle devenir progressivement plus difficile. L'objectif est d'abord de comprendre la relation entre la structure génératrice et les réponses observées.
 
 Après la simulation, examinez les données sans commencer immédiatement par l'analyse. Observez les catégories, les profils et l'information disponible sur la simulation. Gardez en tête que la classe génératrice est connue de l'application, mais qu'elle ne sera pas utilisée comme indicateur pour estimer la LCA.
 
@@ -428,6 +447,10 @@ Quelle est la différence pratique, dans LatentClass, entre sélectionner une va
 ::: {.callout-note collapse="true" title="Voir la réponse"}
 Un indicateur participe directement à la définition des classes : ses probabilités conditionnelles de réponse font partie du modèle estimé. Une covariable est utilisée après l'estimation pour étudier son association avec l'appartenance aux classes déjà définies par les indicateurs — elle ne contribue pas à définir ces classes.
 :::
+:::
+
+::: {.callout-note title="La suite du parcours"}
+Après avoir vérifié le codage et la qualité des indicateurs, passez à l'estimation (chapitre 4). Réservez l'évaluation de la **récupération** des classes génératrices au chapitre 10 : elle n'est possible que parce qu'une simulation fournit une référence connue, et ne doit pas orienter à l'avance le choix du modèle.
 :::
 
 ## Erreurs fréquentes

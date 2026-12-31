@@ -1,6 +1,6 @@
 library(shiny)
 library(bslib)
-library(poLCAExtra)
+library(poLCA)   # Lot A : estimation directe; poLCAExtra n'est plus requis
 library(ggplot2)
 library(dplyr)
 library(tidyr)
@@ -11,6 +11,12 @@ library(markdown)
 library(rmarkdown)
 library(plotly)
 library(tseLCA)
+
+# Lot A : les fonctions du moteur sont dans global.R. Pour une application
+# au format app.R, Shiny ne charge PAS global.R automatiquement : on le
+# charge donc explicitement (dans l'environnement global, ce qui permet
+# aussi au processus du BLRT de recevoir lca_blrt_worker).
+source("global.R", encoding = "UTF-8")
 
 # Palette de couleurs de l'application (source unique) --------------------
 app_palette <- list(
@@ -108,8 +114,21 @@ ui <- page(
       class = "row",
       style = sprintf("background-color: %s; padding: 15px 0; margin-bottom: 10px;", app_palette$primary),
       tags$div(
-        class = "col-12 text-center",
-        tags$h1("Analyse de Classes Latentes", style = "color: white; font-weight: bold;")
+        class = "col-12 text-center avec-manuel",
+        tags$h1("Analyse de Classes Latentes", style = "color: white; font-weight: bold;"),
+        # Lien vers le manuel
+        tags$head(tags$style(HTML("
+  a.lien-manuel { display: inline-block; padding: 8px 20px !important; border: 2px solid #0d6efd !important; border-radius: 8px !important;
+    background: #fff !important; color: #0a58ca !important; font-size: 19px; font-weight: 600; line-height: 1.4; white-space: nowrap; text-decoration: none; }
+  a.lien-manuel:hover, a.lien-manuel:focus { background: #0d6efd !important; color: #fff !important; }
+  @media (max-width: 600px) { a.lien-manuel { padding: 6px 9px !important; font-size: 16px; } }
+  .avec-manuel { position: relative; }
+  .avec-manuel a.lien-manuel { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); border-color: #fff !important; text-shadow: none; }
+  @media (max-width: 900px) { .avec-manuel a.lien-manuel { position: static; transform: none; margin-top: 12px; } }
+"))),
+        tags$a("📖 Manuel", class = "lien-manuel", target = "_blank", rel = "noopener",
+          title = "Ouvrir le manuel : Analyse de classes latentes",
+          href = "https://dcstats.org/LatentClass/")
       )
     ),
     tags$div(
@@ -194,13 +213,15 @@ ui <- page(
                       )
                     ),
                     h4("Paramètres des classes latentes"),
-                    verbatimTextOutput("sim_class_props"),
+                    uiOutput("sim_class_props"),
                     h4("Probabilités conditionnelles utilisées pour la simulation"),
-                    verbatimTextOutput("sim_cond_probs"),
+                    uiOutput("sim_cond_probs"),
                     h4("Nombre de catégories par item"),
                     verbatimTextOutput("sim_nresp"),
                     h4("Données manquantes (%)"),
-                    verbatimTextOutput("sim_missing")
+                    verbatimTextOutput("sim_missing"),
+                    uiOutput("sim_benchmark_ui"),
+                    uiOutput("sim_cov_effects_ui")
                   )
                 ),
                 nav_panel(
@@ -266,6 +287,9 @@ ui <- page(
                     ),
                     numericInput("max_classes", "Nombre maximum de classes à tester:", 4, min = 2, max = 10),
                     numericInput("n_starts", "Nombre de départs aléatoires:", 20, min = 1, max = 100),
+                     numericInput("analysis_seed", "Graine de l'estimation :", 20261215,
+                       min = 1, max = 2147483646, step = 1),
+                     helpText("Même graine et mêmes données : mêmes départs aléatoires dans un environnement R identique."),
                     numericInput("max_iter", "Nombre maximum d'itérations:", 1000, min = 100, max = 10000),
                     actionButton("run_analysis", "Lancer l'analyse", class = "btn-primary")
                   )
@@ -294,10 +318,12 @@ ui <- page(
                             "<li><strong>LogLik</strong> - Log-vraisemblance: plus elle est élevée, meilleur est l'ajustement (mais ne tient pas compte de la complexité)</li>",
                             "<li><strong>AIC</strong> - Critère d'information d'Akaike: pénalise la complexité du modèle, valeur plus faible = meilleur modèle</li>",
                             "<li><strong>BIC</strong> - Critère d'information bayésien: pénalise davantage la complexité que l'AIC, valeur plus faible = meilleur modèle</li>",
+                            "<li><strong>saBIC, CAIC, AIC3</strong> - Variantes qui pénalisent la complexité plus ou moins fortement (voir la ligne des pénalités sous le tableau)</li>",
+                            "<li><strong>Entropie et plus petite classe</strong> - Netteté de la classification et taille de la classe la plus petite</li>",
                             "</ul>",
-                            "Le graphique reprend visuellement l'AIC et le BIC selon le nombre de ",
-                            "classes; le cercle noir marque le minimum du BIC, généralement le ",
-                            "meilleur point de départ pour choisir une solution.<br><br>",
+                            "Le symbole ★ marque le minimum de chaque critère. Le graphique ",
+                            "reprend les critères cochés; le cercle noir marque le minimum du BIC, ",
+                            "généralement le meilleur point de départ pour choisir une solution.<br><br>",
                             "En général, le BIC est préféré pour la sélection du nombre de classes, ",
                             "car il produit des solutions plus parcimonieuses. Mais ces indices ",
                             "numériques ne racontent qu'une partie de l'histoire — voir la carte ",
@@ -307,7 +333,7 @@ ui <- page(
                       ),
                       tagList(
                         layout_column_wrap(
-                          width = 1 / 2,
+                          width = 1,
                           card(
                             card_header("Résultats"),
                             card_body(
@@ -315,21 +341,26 @@ ui <- page(
                                 tags$style(
                                   HTML(
                                     "#fit_summary {
-         white-space: pre-wrap;
+         white-space: normal;
          overflow-wrap: break-word;
          word-break: normal;
          overflow-x: hidden;
        }"
                                   )
                                 ),
-                                verbatimTextOutput("fit_summary")
+                                uiOutput("fit_summary")
                               )
                             )
                           ),
                           card(
                             card_header("Indices d'ajustement selon le nombre de classes"),
                             card_body(
-                              plotOutput("fit_indices_plot", height = "320px")
+                              checkboxGroupInput(
+                                "fit_plot_criteria", "Critères à afficher :",
+                                choices = c("AIC", "BIC", "saBIC", "CAIC", "AIC3"),
+                                selected = c("AIC", "BIC"), inline = TRUE
+                              ),
+                              plotOutput("fit_indices_plot", height = "360px")
                             )
                           )
                         ),
@@ -345,17 +376,17 @@ ui <- page(
                             tags$ul(
                               tags$li(
                                 strong("Entropie et statistiques techniques"), " — onglet ",
-                                em("Détails des modèles > Statistiques techniques"),
+                                tags$em("Détails des modèles > Statistiques techniques"),
                                 " : une classification nette a une entropie proche de 1."
                               ),
                               tags$li(
-                                strong("Tests LMR et BLRT"), " — onglet ",
-                                em("Sélection du modèle > Tests statistiques"),
+                                strong("Test LMR (approché) et BLRT"), " — onglet ",
+                                tags$em("Sélection du modèle > Tests statistiques"),
                                 " : comparent formellement deux solutions adjacentes."
                               ),
                               tags$li(
                                 strong("Diagramme d'évolution des classes"), " — onglet ",
-                                em("Sélection du modèle > Tests statistiques > Évolution des classes"),
+                                tags$em("Sélection du modèle > Tests statistiques > Évolution des classes"),
                                 " : montre si l'ajout d'une classe scinde proprement un groupe ou ",
                                 "redistribue les observations."
                               )
@@ -392,9 +423,9 @@ ui <- page(
                             "<b>Comparaison des solutions</b><br>",
                             "Compare successivement des solutions comportant différents nombres ",
                             "de classes afin d'évaluer l'amélioration de l'ajustement.<br><br>",
-                            "<b>Test LMR</b><br>",
-                            "Le test ajusté de Lo-Mendell-Rubin compare deux solutions adjacentes, ",
-                            "à k classes et à k - 1 classes.<br><br>",
+                            "<b>Test LMR (approché)</b><br>",
+                            "Une approximation du test ajusté de Lo-Mendell-Rubin compare deux solutions adjacentes, ",
+                            "à k classes et à k - 1 classes. Sa valeur p n'est qu'indicative.<br><br>",
                             "<b>Test BLRT</b><br>",
                             "Le test du rapport de vraisemblance bootstrap compare également des ",
                             "solutions adjacentes à l'aide de réplications bootstrap. Son calcul ",
@@ -489,12 +520,12 @@ ui <- page(
                           card(
                             card_header("Comparaison des solutions"),
                             card_body(
-                              verbatimTextOutput("anova_results")
+                              uiOutput("anova_results")
                             )
                           )
                         ),
                         nav_panel(
-                          title = "Test LMR",
+                          title = "Test LMR (approché)",
                           div(
                             class = "section-title",
                             h5("Guide"),
@@ -509,10 +540,14 @@ ui <- page(
                               `data-bs-html` = "true",
                               `data-bs-title` = "Guide",
                               `data-bs-content` = paste0(
-                                "<b>À quoi sert le test LMR?</b><br>",
-                                "Le test ajusté de Lo-Mendell-Rubin compare deux solutions ",
-                                "adjacentes : une solution à k classes et une solution à ",
-                                "k - 1 classes.<br><br>",
+                                "<b>À quoi sert ce test?</b><br>",
+                                "Il compare deux solutions adjacentes : une solution à k classes ",
+                                "et une solution à k - 1 classes, à l'aide du rapport de ",
+                                "vraisemblance corrigé selon Lo, Mendell et Rubin.<br><br>",
+                                "<b>Pourquoi « approché »?</b><br>",
+                                "La valeur p est calculée avec une loi du khi-deux, qui ne convient ",
+                                "pas rigoureusement à la comparaison de k et k - 1 classes. Elle ",
+                                "donne un ordre de grandeur; le BLRT fournit une valeur p fiable.<br><br>",
                                 "<b>Comment lire le résultat?</b><br>",
                                 "Une petite p-value indique que la solution à k classes ",
                                 "améliore significativement l'ajustement par rapport à la ",
@@ -520,7 +555,7 @@ ui <- page(
                                 "ne fournit pas suffisamment d'éléments pour privilégier ",
                                 "la solution plus complexe.<br><br>",
                                 "<b>Attention</b><br>",
-                                "Le test LMR ne doit pas déterminer à lui seul le nombre de ",
+                                "Ce test ne doit pas déterminer à lui seul le nombre de ",
                                 "classes. Examinez également les critères d'information, ",
                                 "la qualité de classification et l'interprétabilité des classes."
                               )
@@ -529,7 +564,7 @@ ui <- page(
                           layout_column_wrap(
                             width = 1 / 2,
                             card(
-                              card_header("Contrôles du test LMR"),
+                              card_header("Contrôles du test"),
                               card_body(
                                 p("Sélectionnez deux solutions adjacentes à comparer :"),
                                 layout_column_wrap(
@@ -556,7 +591,7 @@ ui <- page(
                               )
                             ),
                             card(
-                              card_header("Résultats du test LMR"),
+                              card_header("Résultats du test LMR (approché)"),
                               card_body(
                                 verbatimTextOutput("lrt_results"),
                                 uiOutput("lrt_interpretation")
@@ -602,12 +637,12 @@ ui <- page(
                             card(
                               card_header("Contrôles du test BLRT"),
                               card_body(
-                                p("Spécifiez la plage de solutions à comparer :"),
+                                p("Spécifiez la plage de solutions à comparer (K + 1 classes contre K classes) :"),
                                 layout_column_wrap(
                                   width = 1 / 2,
                                   numericInput(
                                     "blrt_min_class",
-                                    "Minimum de classes :",
+                                    "De (classes) :",
                                     1,
                                     min = 1,
                                     max = 9,
@@ -615,26 +650,45 @@ ui <- page(
                                   ),
                                   numericInput(
                                     "blrt_max_class",
-                                    "Maximum de classes :",
+                                    "À (classes) :",
                                     2,
                                     min = 2,
                                     max = 10,
                                     width = "100%"
                                   )
                                 ),
-                                numericInput(
-                                  "n_bootstrap",
-                                  "Réplications bootstrap :",
-                                  100,
-                                  min = 50,
-                                  max = 1000,
-                                  step = 10,
-                                  width = "75%"
+                                layout_column_wrap(
+                                  width = 1 / 2,
+                                  numericInput(
+                                    "n_bootstrap",
+                                    "Réplications bootstrap :",
+                                    100,
+                                    min = 20,
+                                    max = 1000,
+                                    step = 10,
+                                    width = "100%"
+                                  ),
+                                  numericInput(
+                                    "blrt_starts",
+                                    "Départs par réplication :",
+                                    3,
+                                    min = 1,
+                                    max = 20,
+                                    step = 1,
+                                    width = "100%"
+                                  )
+                                ),
+                                checkboxInput(
+                                  "blrt_stop_first",
+                                  "Arrêter à la première comparaison non significative (5 %)",
+                                  TRUE
                                 ),
                                 p(
                                   strong("Temps de calcul : "),
-                                  "davantage de réplications améliorent la précision de ",
-                                  "l'estimation de la p-value, mais augmentent le temps de calcul."
+                                  "chaque réplication réestime deux modèles. Davantage de ",
+                                  "réplications rendent la valeur p plus précise; davantage de ",
+                                  "départs réduisent le risque de maxima locaux. Les deux ",
+                                  "allongent le calcul."
                                 ),
                                 actionButton(
                                   "run_blrt",
@@ -921,7 +975,9 @@ ui <- page(
                             verbatimTextOutput("prediction_stats")
                           )
                         )
-                      )
+                      ),
+                      uiOutput("avepp_ui"),
+                      uiOutput("truth_profiles_ui")
                     ),
                     tabPanel(
                       "Covariables",
@@ -947,13 +1003,19 @@ ui <- page(
                             "Les classes sont d'abord estimées à partir des indicateurs. ",
                             "Les covariables sont ensuite reliées aux classes sans servir ",
                             "directement à définir leur structure. La procédure tient compte ",
-                            "de l'incertitude de classification.<br><br>",
+                            "de l'incertitude de classification, contrairement à l'approche ",
+                            "naïve qui traite la classe modale comme observée.<br><br>",
+                            "<b>Quel modèle?</b><br>",
+                            "Par défaut, celui retenu dans l'onglet Interprétation. Cliquez sur ",
+                            "« Estimer les effets des covariables » pour lancer le calcul.<br><br>",
                             "<b>Comment lire les coefficients?</b><br>",
                             "Chaque classe est comparée à une classe de référence. Un ",
                             "coefficient positif indique qu'une valeur plus élevée de la ",
                             "covariable est associée à une probabilité relative plus élevée ",
                             "d'appartenir à la classe considérée plutôt qu'à la classe de ",
-                            "référence; un coefficient négatif indique l'inverse.<br><br>",
+                            "référence; un coefficient négatif indique l'inverse. Le rapport ",
+                            "de cotes exp(b) exprime cet effet de façon multiplicative. La classe ",
+                            "de référence se choisit librement.<br><br>",
                             "<b>Erreurs standard et p-values</b><br>",
                             "L'erreur standard renseigne sur la précision de l'estimation. ",
                             "La p-value aide à évaluer l'évidence statistique d'une ",
@@ -964,7 +1026,55 @@ ui <- page(
                           )
                         )
                       ),
-                      verbatimTextOutput("r3step_results")
+                      layout_column_wrap(
+                        width = 1 / 2,
+                        card(
+                          card_header("Réglages de l'analyse en trois étapes"),
+                          card_body(
+                            uiOutput("cov_selected_info"),
+                            selectInput("cov_model", "Modèle de classes latentes :", choices = NULL),
+                            uiOutput("cov_ref_ui"),
+                            radioButtons(
+                              "cov_se_type", "Erreurs standard :",
+                              choices = c(
+                                "Corrigées pour l'incertitude de l'étape 1 (recommandé)" = "corrected",
+                                "Robustes simples (plus rapides, peuvent être trop petites)" = "simple"
+                              ),
+                              selected = "corrected"
+                            ),
+                            checkboxInput(
+                              "cov_naive",
+                              "Comparer avec l'approche naïve (classes modales + régression multinomiale)",
+                              TRUE
+                            ),
+                            actionButton("run_covariates", "Estimer les effets des covariables",
+                                         class = "btn-primary")
+                          )
+                        ),
+                        card(
+                          card_header("Comment se déroule l'analyse?"),
+                          card_body(
+                            style = "font-size: 1rem;",
+                            tags$ol(
+                              tags$li(strong("Étape 1 : "), "le modèle de mesure (les classes) est estimé ",
+                                      "à partir des indicateurs seulement, en partant de la solution poLCA choisie."),
+                              tags$li(strong("Étape 2 : "), "chaque observation reçoit ses probabilités ",
+                                      "d'appartenance aux classes."),
+                              tags$li(strong("Étape 3 : "), "une régression logistique multinomiale relie les ",
+                                      "covariables aux classes, en corrigeant l'erreur de classification ",
+                                      "(méthode ML de Vermunt; package tseLCA).")
+                            ),
+                            p("Les covariables ne modifient donc pas la définition des classes."),
+                            p(class = "text-muted",
+                              "Pour changer de covariables, utilisez le sélecteur de la barre latérale ",
+                              "de l'onglet Analyse.")
+                          )
+                        )
+                      ),
+                      uiOutput("r3step_results"),
+                      uiOutput("cov_plot_ui"),
+                      uiOutput("cov_naive_ui"),
+                      uiOutput("cov_truth_ui")
                     ),
                     tabPanel(
                       "Indépendance locale",
@@ -984,18 +1094,27 @@ ui <- page(
                             "Cette section permet d'examiner l'hypothèse d'indépendance locale du modèle:<br>",
                             "<ul>",
                             "<li><strong>Indépendance locale</strong> - Les indicateurs sont supposés indépendants une fois l'appartenance à la classe latente prise en compte.</li>",
-                            "<li><strong>Résidus des patterns</strong> - Ils montrent les patterns de réponse que le modèle reproduit moins bien. Des résidus standardisés élevés en valeur absolue peuvent signaler un problème d'ajustement local.</li>",
-                            "<li><strong>Associations bivariées</strong> - Elles comparent, pour chaque paire d'indicateurs, l'association observée à celle attendue sous le modèle.</li>",
+                            "<li><strong>Résidus des patrons</strong> - Ils montrent les patrons de réponse que le modèle reproduit moins bien. Des résidus standardisés élevés en valeur absolue peuvent signaler un problème d'ajustement local.</li>",
+                            "<li><strong>Associations bivariées</strong> - Pour chaque paire d'indicateurs, le tableau croisé observé est comparé au tableau attendu sous le modèle. Le résidu bivarié (BVR = X² / ddl) résume l'écart.</li>",
                             "</ul>",
-                            "Les deux diagnostics sont complémentaires. Une p-value faible pour une paire d'indicateurs suggère qu'une association résiduelle subsiste après la prise en compte des classes latentes."
+                            "Les deux diagnostics sont complémentaires. Un BVR supérieur à 3,84 pour une paire d'indicateurs suggère qu'une association résiduelle subsiste après la prise en compte des classes latentes. ",
+                            "Attention : les nombreuses paires testées multiplient les occasions de faux positifs; ",
+                            "les résidus et les p-values restent des diagnostics exploratoires, ",
+                            "non une preuve définitive de violation de l'indépendance locale."
                           )
                         )
                       ),
                       navset_card_tab(
                         nav_panel(
-                          "Résidus des patterns",
+                          "Résidus des patrons",
                           p(
-                            "Ces résidus comparent les fréquences observées et attendues des différents patterns de réponse."
+                            "Ces résidus comparent les fréquences observées et attendues des différents patrons de réponse."
+                          ),
+                          radioButtons(
+                            "pattern_sort", "Afficher :",
+                            choices = c("Les patrons les plus fréquents" = "freq",
+                                        "Les plus grands résidus |z|" = "z"),
+                            selected = "freq", inline = TRUE
                           ),
                           uiOutput("residual_patterns")
                         ),
@@ -1055,14 +1174,14 @@ ui <- page(
                       `data-bs-html` = "true",
                       `data-bs-title` = "Guide",
                       `data-bs-content` = paste0(
-                        "Cette section résume les caractéristiques principales du modèle retenu selon le BIC:<br>",
+                        "Cette section résume les caractéristiques principales du modèle interprété:<br>",
                         "<ul>",
                         "<li><strong>Nombre de classes</strong> - Le nombre de classes du modèle retenu</li>",
                         "<li><strong>Critères d'ajustement</strong> - Statistiques qui ont guidé la sélection du modèle</li>",
                         "<li><strong>Probabilités des classes</strong> - Tailles relatives estimées des classes latentes</li>",
                         "<li><strong>Tailles prédites</strong> - Nombre d'observations classifiées dans chaque classe</li>",
                         "</ul>",
-                        "Dans cette application, le modèle présenté par défaut est celui qui possède le BIC le plus faible parmi les modèles admissibles."
+                        "Le modèle présenté par défaut est celui qui possède le BIC le plus faible parmi les modèles admissibles; vous pouvez en choisir un autre avec le sélecteur en haut de l'onglet."
                       )
                     )
                   ),
@@ -1226,8 +1345,97 @@ server <- function(input, output, session) {
     bic_best_class = NULL, # nombre de classes retenu automatiquement selon le BIC
     selected_class = NULL, # nombre de classes retenu pour l'interprétation (modifiable par l'étudiant·e)
     three_step_model = NULL,
-    three_step_class_map = NULL
+    three_step_class_map = NULL,
+    three_step_info = NULL, # modèle, réglages et avertissements du dernier calcul
+    data_origin = NULL,
+    sim_info = NULL,
+    LCA_result = NULL,
+    fit_summary = NULL,
+    analysis_data = NULL,
+    analysis_vars = NULL,
+    analysis_rows = NULL, # lignes de data_rv$data effectivement analysées
+    missing_info = NULL   # bilan des valeurs manquantes des indicateurs
   )
+
+  # Lot B : un calcul BLRT doit appartenir à la spécification courante.
+  # Le jeton invalide aussi un processus asynchrone devenu périmé.
+  blrt_job_id <- 0L
+  blrt_process <- NULL
+
+  admissible_fit_indices <- function(fit_data) {
+    which(is.finite(fit_data$BIC) &
+            is.finite(fit_data$LogLik) &
+            (is.na(fit_data$DF) | fit_data$DF >= 0) &
+            (is.na(fit_data$Iterations) | is.na(fit_data$Limite) |
+             fit_data$Iterations < fit_data$Limite))
+  }
+
+  # Lot A : les résultats appartiennent à un jeu de données et à une
+  # spécification précis. Ne jamais réutiliser une estimation périmée.
+  reset_analysis <- function() {
+    blrt_job_id <<- blrt_job_id + 1L
+    if (!is.null(blrt_process)) {
+      try(if (blrt_process$is_alive()) blrt_process$kill(), silent = TRUE)
+      blrt_process <<- NULL
+    }
+    data_rv$analysis_data <- NULL
+    data_rv$analysis_vars <- NULL
+    data_rv$analysis_rows <- NULL
+    data_rv$missing_info <- NULL
+    data_rv$models <- list()
+    data_rv$LCA_result <- NULL
+    data_rv$best_model <- NULL
+    data_rv$bic_best_class <- NULL
+    data_rv$selected_class <- NULL
+    data_rv$fit_summary <- NULL
+    data_rv$category_labels <- list()
+    data_rv$three_step_model <- NULL
+    data_rv$three_step_class_map <- NULL
+    data_rv$three_step_info <- NULL
+
+    # Les résultats lancés directement par les boutons LMR/BLRT
+    # ne doivent pas demeurer visibles après changement de spécification.
+    output$lrt_results <- renderPrint({
+      cat("Lancez une analyse puis exécutez le test LMR (approché).")
+    })
+    output$lrt_interpretation <- renderUI(NULL)
+    output$blrt_results <- renderPrint({
+      cat("Lancez une analyse puis exécutez le BLRT.")
+    })
+    output$blrt_interpretation <- renderUI(NULL)
+    output$blrt_status <- renderUI(NULL)
+  }
+
+  observeEvent(data_rv$data, {
+    reset_analysis()
+  }, ignoreInit = TRUE)
+
+  observeEvent(
+    list(input$formula_vars,
+         input$max_classes, input$n_starts, input$max_iter, input$analysis_seed),
+    {
+      reset_analysis()
+    },
+    ignoreInit = TRUE
+  )
+
+  # Lot B : les covariables n'interviennent pas dans le modèle de mesure.
+  # Les changer n'efface que les résultats de l'analyse en trois étapes.
+  observeEvent(input$covariables, {
+    data_rv$three_step_model <- NULL
+    data_rv$three_step_class_map <- NULL
+    data_rv$three_step_info <- NULL
+  }, ignoreInit = TRUE, ignoreNULL = FALSE)
+
+  # Une sélection de source différente ne doit pas laisser visibles
+  # les anciennes données ni les anciens résultats.
+  observeEvent(input$data_source, {
+    data_rv$data <- NULL
+    data_rv$manifest_vars <- NULL
+    data_rv$sim_info <- NULL
+    data_rv$data_origin <- NULL
+    reset_analysis()
+  }, ignoreInit = TRUE)
 
   # Libellés de catégories pour un item : utilise les libellés personnalisés
   # s'ils existent et correspondent au nombre de catégories, sinon un repli
@@ -1258,13 +1466,17 @@ server <- function(input, output, session) {
     req(model)
     req("true_class" %in% colnames(data_rv$data))
 
-    predictions <- predict(model)
     n_classes <- length(model$P)
-    predicted_class <- as.integer(predictions[, n_classes + 1L])
+    predicted_class <- if (n_classes == 1L) rep(1L, model$N) else as.integer(model$predclass)
 
+    # Seules les lignes effectivement analysées sont comparées
+    # (les lignes sans aucune réponse aux indicateurs sont exclues).
+    rows <- data_rv$analysis_rows
+    if (is.null(rows)) rows <- seq_len(nrow(data_rv$data))
     true_class_numeric <- as.integer(
-      gsub("Classe", "", as.character(data_rv$data$true_class))
+      gsub("Classe", "", as.character(data_rv$data$true_class[rows]))
     )
+    req(length(true_class_numeric) == length(predicted_class))
 
     n_estimated <- length(model$P)
     n_true <- length(unique(true_class_numeric))
@@ -1384,7 +1596,8 @@ server <- function(input, output, session) {
 
   # Observer pour montrer/cacher les onglets selon la source de données
   observe({
-    if (input$data_source == "simulate" && !is.null(data_rv$data)) {
+    if (identical(data_rv$data_origin, "simulate") &&
+        identical(input$data_source, "simulate") && !is.null(data_rv$data)) {
       showTab("data_tabs", "Infos de simulation")
       showTab("data_tabs", "Classes réelles")
     } else {
@@ -1424,22 +1637,24 @@ server <- function(input, output, session) {
       choices = analysis_vars,
       selected = if (!is.null(data_rv$manifest_vars)) data_rv$manifest_vars else NULL
     )
+  })
 
-    numeric_vars <- names(data_rv$data)[sapply(data_rv$data, is.numeric)]
-    numeric_vars <- setdiff(numeric_vars, c("true_class"))
-
-    if (!is.null(data_rv$manifest_vars)) {
-      numeric_vars <- setdiff(
-        numeric_vars,
-        data_rv$manifest_vars
-      )
-    }
-
+  # Covariables possibles : colonnes numériques qui ne sont pas utilisées
+  # comme indicateurs dans la sélection courante (Lot A : la liste suit la
+  # sélection des indicateurs; auparavant elle restait vide pour un
+  # fichier importé).
+  observe({
+    req(data_rv$data)
+    indicators <- input$formula_vars
+    if (is.null(indicators)) indicators <- data_rv$manifest_vars
+    numeric_vars <- names(data_rv$data)[vapply(data_rv$data, is.numeric, logical(1))]
+    numeric_vars <- setdiff(numeric_vars, c("true_class", indicators))
+    current <- isolate(input$covariables)
     updateSelectInput(
       session,
       "covariables",
       choices = numeric_vars,
-      selected = NULL
+      selected = intersect(current, numeric_vars)
     )
   })
 
@@ -1462,15 +1677,30 @@ server <- function(input, output, session) {
       }
     }
 
+    req(input$simulation_seed)
+    simulation_seed <- as.numeric(input$simulation_seed)
+    if (!is.finite(simulation_seed) || simulation_seed != floor(simulation_seed) ||
+        simulation_seed < 1 || simulation_seed >= .Machine$integer.max) {
+      showNotification("Graine de simulation invalide : entrez un entier positif.", type = "error")
+      return(NULL)
+    }
+    set.seed(as.integer(simulation_seed))
+
     p <- runif(input$n_classes)
     p <- p / sum(p)
+
+    # Profils générateurs : tirés par poLCA (« aléatoire ») ou construits
+    # selon le degré de séparation demandé.
+    separation <- if (is.null(input$sim_separation)) "random" else input$sim_separation
+    sim_probs <- if (separation == "random") NULL else
+      lca_sim_probs(input$n_classes, nresp_vector, separation)
 
     sim_result <- poLCA::poLCA.simdata(
       N = input$n_obs,
       ndv = input$n_items,
       nresp = nresp_vector,
       nclass = input$n_classes,
-      probs = NULL,
+      probs = sim_probs,
       P = p,
       pctmiss = input$pct_missing / 100,
       missval = input$pct_missing > 0,
@@ -1485,6 +1715,7 @@ server <- function(input, output, session) {
     )
 
     data_rv$data <- simulated_df
+    data_rv$data_origin <- "simulate"
     data_rv$manifest_vars <- colnames(simulated_df)[1:input$n_items]
 
     data_rv$sim_info <- list(
@@ -1492,7 +1723,10 @@ server <- function(input, output, session) {
       P = sim_result$P, # proportions de classes
       nresp = sim_result$nresp, # nombre de catégories par item
       pctmiss = sim_result$pctmiss, # pourcentage de données manquantes
-      trueclass = sim_result$trueclass # vraies classes
+      trueclass = sim_result$trueclass, # vraies classes
+      b = if (input$n_covariates > 0) sim_result$b else NULL, # effets des covariables (Lot B)
+      separation = separation,
+      seed = as.integer(simulation_seed)
     )
 
     updateSelectInput(session, "formula_vars",
@@ -1500,23 +1734,60 @@ server <- function(input, output, session) {
       selected = data_rv$manifest_vars
     )
 
+    # Plafond de classification : probabilités postérieures calculées avec
+    # les vrais paramètres (ce qu'obtiendrait un modèle parfaitement estimé).
+    bench <- tryCatch({
+      K <- input$n_classes
+      prior <- if (!is.null(sim_result$b)) {
+        X <- cbind(1, as.matrix(simulated_df[, grep("^X[0-9]+$", names(simulated_df)), drop = FALSE]))
+        eta <- X %*% cbind(0, sim_result$b)
+        ex <- exp(eta - apply(eta, 1, max)); ex / rowSums(ex)
+      } else matrix(sim_result$P, nrow = nrow(simulated_df), ncol = K, byrow = TRUE)
+      post <- lca_true_posterior(simulated_df[, seq_len(input$n_items), drop = FALSE],
+                                 sim_result$probs, prior)
+      ent <- 1 - sum(-post * log(pmax(post, 1e-300))) / (nrow(post) * log(K))
+      list(entropy = ent,
+           accuracy = mean(max.col(post, ties.method = "first") == sim_result$trueclass),
+           mean_max = mean(apply(post, 1, max)))
+    }, error = function(e) NULL)
+    data_rv$sim_info$benchmark <- bench
+
     showNotification("Données simulées avec succès!", type = "message")
   })
 
-  output$sim_class_props <- renderPrint({
+  # Paramètres génératrices présentés en tableaux (plutôt qu'en sortie console)
+  output$sim_class_props <- renderUI({
     req(data_rv$sim_info)
-
-    cat("Proportions des classes latentes utilisées pour la simulation:\n\n")
-    class_props <- data_rv$sim_info$P
-    names(class_props) <- paste("Classe", 1:length(class_props))
-    print(class_props)
+    P <- data_rv$sim_info$P
+    display <- data.frame(
+      Classe = paste("Classe", seq_along(P)),
+      Proportion = formatC(P, format = "f", digits = 3),
+      check.names = FALSE
+    )
+    tagList(
+      p(style = "font-size: 1rem;", "Proportions des classes latentes utilisées pour la simulation :"),
+      lca_html_table(display)
+    )
   })
 
-  output$sim_cond_probs <- renderPrint({
+  output$sim_cond_probs <- renderUI({
     req(data_rv$sim_info)
-
-    cat("Probabilités conditionnelles par item et par classe:\n\n")
-    print(data_rv$sim_info$probs)
+    probs <- data_rv$sim_info$probs
+    K <- nrow(probs[[1]])
+    items <- names(data_rv$data)[seq_along(probs)]
+    rows <- lapply(seq_along(probs), function(j) {
+      pj <- probs[[j]]
+      d <- data.frame(Item = items[j], `Catégorie` = seq_len(ncol(pj)), check.names = FALSE)
+      for (k in seq_len(K)) d[[paste("Classe", k)]] <- formatC(pj[k, ], format = "f", digits = 3)
+      d
+    })
+    display <- do.call(rbind, rows)
+    display$Item[duplicated(display$Item)] <- ""
+    tagList(
+      p(style = "font-size: 1rem;",
+        "Probabilité de chaque catégorie de réponse, pour chaque item et chaque classe génératrice :"),
+      lca_html_table(display)
+    )
   })
 
   output$sim_nresp <- renderPrint({
@@ -1541,6 +1812,52 @@ server <- function(input, output, session) {
     }
   })
 
+  output$sim_benchmark_ui <- renderUI({
+    req(data_rv$sim_info)
+    si <- data_rv$sim_info
+    sep_lab <- c(random = "aléatoire (profils tirés au hasard)", high = "bien séparées",
+                 medium = "moyennement séparées", low = "peu séparées")
+    sep <- if (is.null(si$separation)) "random" else si$separation
+    b <- si$benchmark
+    tagList(
+      h4("Séparation des classes et plafond de classification"),
+      p(style = "font-size: 1rem;", strong("Réglage : "), sep_lab[[sep]],
+        if (sep != "random") paste0(" (probabilité de la catégorie dominante d'environ ",
+                                    formatC(lca_separation_q[[sep]], format = "f", digits = 2), ")")),
+      if (!is.null(b)) tags$ul(
+        style = "font-size: 1rem;",
+        tags$li("Entropie relative calculée avec les vrais paramètres : ",
+                strong(formatC(b$entropy, format = "f", digits = 3))),
+        tags$li("Probabilité postérieure maximale moyenne : ",
+                strong(formatC(b$mean_max, format = "f", digits = 3))),
+        tags$li("Exactitude maximale de la classification modale : ",
+                strong(paste0(formatC(100 * b$accuracy, format = "f", digits = 1), " %")))
+      ),
+      p(class = "text-muted", style = "font-size: 1rem;",
+        "Ces valeurs utilisent les paramètres qui ont généré les données. Elles indiquent ",
+        "le meilleur résultat possible : même un modèle parfaitement estimé ne peut pas ",
+        "classer les observations mieux que cela. Une estimation à partir des données fera ",
+        "au mieux aussi bien, et généralement un peu moins bien.")
+    )
+  })
+
+  output$sim_cov_effects_ui <- renderUI({
+    req(data_rv$sim_info$b)
+    b <- data_rv$sim_info$b
+    K <- length(data_rv$sim_info$P)
+    rn <- c("Constante", paste0("X", seq_len(nrow(b) - 1L)))
+    df <- data.frame(Paramètre = rn, check.names = FALSE)
+    for (k in 2:K) df[[paste("Classe", k, "vs classe 1")]] <- formatC(b[, k - 1L], format = "f", digits = 2)
+    tagList(
+      h4("Effets des covariables utilisés pour la simulation"),
+      lca_html_table(df),
+      p(class = "text-muted", style = "font-size: 1rem;",
+        "Coefficients du logit multinomial (log des rapports de cotes), classe génératrice 1 ",
+        "de référence. Les covariables X1, X2, ... suivent une loi normale centrée réduite. ",
+        "Ces valeurs servent de référence dans l'onglet Analyse > Covariables.")
+    )
+  })
+
   output$true_class_plot <- renderPlot({
     req(data_rv$sim_info)
 
@@ -1559,7 +1876,7 @@ server <- function(input, output, session) {
         x = "Classe", y = "Nombre d'observations"
       ) +
       theme(legend.position = "none") +
-      geom_text(stat = "count", aes(label = ..count..), vjust = -0.5)
+      geom_text(stat = "count", aes(label = after_stat(count)), vjust = -0.5)
   })
 
   output$true_class_summary <- renderPrint({
@@ -1585,6 +1902,8 @@ server <- function(input, output, session) {
 
   observeEvent(input$load_example_btn, {
     req(input$example_data)
+    data_rv$sim_info <- NULL
+    data_rv$data_origin <- "example"
 
     if (input$example_data == "carcinoma") {
       data("carcinoma", package = "poLCA")
@@ -1610,12 +1929,12 @@ server <- function(input, output, session) {
       data_rv$data <- values
       data_rv$manifest_vars <- colnames(values)[2:9]
     } else if (input$example_data == "ex1.poLCA") {
-      data("ex1.poLCA", package = "poLCAExtra")
+      ex1.poLCA <- load_example_rda("ex1.poLCA")
       data_rv$data <- ex1.poLCA
       manifest_cols <- setdiff(names(ex1.poLCA), c("continuous", "categorical"))
       data_rv$manifest_vars <- manifest_cols
     } else if (input$example_data == "ex2.poLCA") {
-      data("ex2.poLCA", package = "poLCAExtra")
+      ex2.poLCA <- load_example_rda("ex2.poLCA")
       data_rv$data <- ex2.poLCA
       manifest_cols <- setdiff(names(ex2.poLCA), "continue")
       data_rv$manifest_vars <- manifest_cols
@@ -1662,15 +1981,22 @@ server <- function(input, output, session) {
     )
 
     if (!is.null(uploaded_data)) {
+      data_rv$sim_info <- NULL
+      data_rv$data_origin <- "upload"
       data_rv$data <- uploaded_data
-      data_rv$manifest_vars <- colnames(uploaded_data)
+      # Présélection : seules les colonnes compatibles avec un indicateur
+      # catégoriel (2 à 10 modalités). Les autres restent disponibles
+      # comme covariables ou peuvent être ajoutées manuellement.
+      data_rv$manifest_vars <- lca_guess_indicators(uploaded_data)
 
-      updateSelectInput(session, "formula_vars",
-        choices = data_rv$manifest_vars,
-        selected = data_rv$manifest_vars[1:min(5, length(data_rv$manifest_vars))]
+      showNotification(
+        paste0(
+          "Fichier chargé avec succès! ", length(data_rv$manifest_vars),
+          " colonne(s) présélectionnée(s) comme indicateurs (2 à 10 modalités). ",
+          "Vérifiez la sélection dans l'onglet Analyse."
+        ),
+        type = "message", duration = 10
       )
-
-      showNotification("Fichier chargé avec succès!", type = "message")
     }
   })
 
@@ -1706,7 +2032,13 @@ server <- function(input, output, session) {
 
 
   observeEvent(input$run_analysis, {
-    req(data_rv$data, input$formula_vars, input$max_classes)
+    req(data_rv$data, input$formula_vars, input$max_classes, input$analysis_seed)
+    analysis_seed <- as.numeric(input$analysis_seed)
+    if (!is.finite(analysis_seed) || analysis_seed != floor(analysis_seed) ||
+        analysis_seed < 1 || analysis_seed >= .Machine$integer.max) {
+      showNotification("Graine de l'estimation invalide : entrez un entier positif.", type = "error")
+      return(NULL)
+    }
 
     data_to_analyze <- data.frame(data_rv$data)
 
@@ -1820,6 +2152,40 @@ server <- function(input, output, session) {
     }
 
     # ------------------------------------------------------------
+    # Valeurs manquantes (Lot A)
+    # ------------------------------------------------------------
+    # Les observations partiellement incomplètes sont conservées : poLCA
+    # utilise toutes les réponses disponibles. Seules les lignes sans
+    # aucune réponse aux indicateurs sont exclues (elles n'apportent
+    # aucune information sur les classes).
+    n_answered <- rowSums(!is.na(data_to_analyze[, valid_vars, drop = FALSE]))
+    analysis_rows <- which(n_answered > 0L)
+    n_empty <- sum(n_answered == 0L)
+    n_partial <- sum(n_answered > 0L & n_answered < length(valid_vars))
+    data_to_analyze <- data_to_analyze[analysis_rows, , drop = FALSE]
+
+    if (n_empty > 0L) {
+      showNotification(
+        paste0(n_empty, " observation(s) sans aucune réponse aux indicateurs ",
+               "exclue(s) de l'analyse."),
+        type = "warning", duration = 10
+      )
+    }
+
+    # Photographie des données effectivement transmises à l'estimateur.
+    # Le BLRT réutilise ces catégories recodées (et non le fichier brut).
+    data_rv$analysis_data <- data_to_analyze
+    data_rv$analysis_vars <- valid_vars
+    data_rv$analysis_rows <- analysis_rows
+    data_rv$missing_info <- list(
+      n_total = length(n_answered),
+      n_used = length(analysis_rows),
+      n_complete = length(analysis_rows) - n_partial,
+      n_partial = n_partial,
+      n_empty = n_empty
+    )
+
+    # ------------------------------------------------------------
     # Modèle de mesure : les covariables ne participent pas
     # à la formation initiale des classes
     # ------------------------------------------------------------
@@ -1840,6 +2206,7 @@ server <- function(input, output, session) {
     data_rv$best_model <- NULL
     data_rv$three_step_model <- NULL
     data_rv$three_step_class_map <- NULL
+    data_rv$three_step_info <- NULL
 
     # ------------------------------------------------------------
     # Barre de progression
@@ -1876,36 +2243,27 @@ server <- function(input, output, session) {
           detail = "Analyse en cours..."
         )
 
-        data_rv$LCA_result <- poLCAExtra::poLCA(
+        # Fixer les départs aléatoires de l'optimisation (Lot C).
+        # Estimation directe avec poLCA (Lot A), modèle par modèle, dans
+        # le même ordre qu'auparavant; na.rm = FALSE conserve les
+        # observations partiellement incomplètes.
+        set.seed(as.integer(analysis_seed))
+        fitted_models <- lca_fit_series(
           formula = formula_obj,
           data = data_to_analyze,
-          nclass = class_range,
-          maxiter = input$max_iter,
+          classes = class_range,
           nrep = input$n_starts,
-          verbose = FALSE,
+          maxiter = input$max_iter,
           tol = 1e-5
         )
+        data_rv$LCA_result <- list(models = fitted_models)
 
         progress$set(
           value = 0.8,
           detail = "Traitement des résultats..."
         )
 
-        # --------------------------------------------------------
-        # Récupération des différents modèles ajustés
-        # --------------------------------------------------------
-
-        if ("LCA" %in% names(data_rv$LCA_result)) {
-          for (i in seq_along(class_range)) {
-            data_rv$models[[as.character(class_range[i])]] <- data_rv$LCA_result$LCA[[i]]
-          }
-        } else if (length(class_range) == 1) {
-          data_rv$models[[as.character(class_range[1])]] <- data_rv$LCA_result
-        } else {
-          for (i in seq_along(class_range)) {
-            data_rv$models[[as.character(class_range[i])]] <- data_rv$LCA_result[[i]]
-          }
-        }
+        data_rv$models <- fitted_models
 
         # --------------------------------------------------------
         # Sélection du modèle selon le BIC
@@ -1918,6 +2276,10 @@ server <- function(input, output, session) {
             AIC = numeric(),
             BIC = numeric(),
             DF = numeric(),
+            Iterations = numeric(),
+            Limite = numeric(),
+            Npar = numeric(), saBIC = numeric(), CAIC = numeric(), AIC3 = numeric(),
+            Entropie = numeric(), PlusPetite = numeric(),
             stringsAsFactors = FALSE
           )
 
@@ -1930,6 +2292,14 @@ server <- function(input, output, session) {
               NA_real_
             }
 
+            # Une estimation ayant atteint maxiter n'est pas admise
+            # au choix automatique. NA signifie : état non documenté.
+            model_iter <- if (length(model$numiter) == 1L &&
+                              is.finite(model$numiter)) as.numeric(model$numiter) else NA_real_
+            model_limit <- if (length(model$maxiter) == 1L &&
+                               is.finite(model$maxiter)) as.numeric(model$maxiter) else NA_real_
+            ic <- lca_ic(model)
+            sizes <- lca_modal_sizes(model)
             fit_data <- rbind(
               fit_data,
               data.frame(
@@ -1937,16 +2307,29 @@ server <- function(input, output, session) {
                 LogLik = model$llik,
                 AIC = model$aic,
                 BIC = model$bic,
-                DF = model_df
+                DF = model_df,
+                Iterations = model_iter,
+                Limite = model_limit,
+                # Lot C : critères complémentaires et qualité de classification
+                Npar = model$npar,
+                saBIC = unname(ic["saBIC"]),
+                CAIC = unname(ic["CAIC"]),
+                AIC3 = unname(ic["AIC3"]),
+                Entropie = lca_entropy(model),
+                PlusPetite = 100 * min(sizes) / sum(sizes)
               )
             )
           }
 
           fit_data <- fit_data[order(fit_data$Classes), ]
 
-          admissible_idx <- which(
-            is.na(fit_data$DF) | fit_data$DF >= 0
-          )
+          admissible_idx <- admissible_fit_indices(fit_data)
+          if (length(admissible_idx) == 0L) {
+            stop(paste(
+              "Aucun modèle admissible avec log-vraisemblance et BIC finis.",
+              "Vérifiez les données, les degrés de liberté, les départs et les itérations."
+            ))
+          }
 
           best_idx <- admissible_idx[
             which.min(fit_data$BIC[admissible_idx])
@@ -1964,6 +2347,16 @@ server <- function(input, output, session) {
           invalid_models <- fit_data$Classes[
             !is.na(fit_data$DF) & fit_data$DF < 0
           ]
+          not_converged <- fit_data$Classes[
+            !is.na(fit_data$Iterations) & !is.na(fit_data$Limite) &
+              fit_data$Iterations >= fit_data$Limite
+          ]
+          if (length(not_converged)) {
+            showNotification(
+              paste("Modèle(s) exclus du choix BIC (limite d'itérations atteinte) :",
+                    paste(not_converged, collapse = ", ")),
+              type = "warning", duration = 12)
+          }
 
           if (length(invalid_models) > 0L) {
             showNotification(
@@ -1978,394 +2371,9 @@ server <- function(input, output, session) {
             )
           }
 
-          # ------------------------------------------------------
-          # Analyse en trois étapes des covariables
-          # ------------------------------------------------------
-
-          if (
-            !is.null(input$covariables) &&
-              length(input$covariables) > 0
-          ) {
-            # Une analyse de covariables entre classes n'a de sens
-            # que si le modèle retenu comporte au moins deux classes.
-            if (best_class < 2L) {
-              data_rv$three_step_model <- NULL
-              data_rv$three_step_class_map <- NULL
-
-              showNotification(
-                paste(
-                  "Le modèle retenu selon le BIC comporte une seule classe.",
-                  "L'analyse en trois étapes des covariables n'est donc pas applicable."
-                ),
-                type = "warning",
-                duration = 8
-              )
-            } else {
-              progress$set(
-                value = 0.9,
-                detail =
-                  "Analyse en trois étapes des covariables..."
-              )
-
-              tryCatch(
-                {
-                  # ----------------------------------------------
-                  # Préparation des données pour tseLCA
-                  # ----------------------------------------------
-
-                  tse_data <- data_to_analyze
-
-                  # tseLCA exige des indicateurs codés
-                  # 0, 1, 2, ...
-                  for (var in valid_vars) {
-                    x <- tse_data[[var]]
-
-                    if (is.factor(x)) {
-                      tse_data[[var]] <-
-                        as.integer(x) - 1L
-                    } else {
-                      tse_data[[var]] <-
-                        as.integer(factor(x)) - 1L
-                    }
-                  }
-
-                  # ----------------------------------------------
-                  # Estimation en trois étapes
-                  # ----------------------------------------------
-
-                  data_rv$three_step_model <-
-                    tseLCA::three_step(
-                      data = tse_data,
-                      Y.names = valid_vars,
-                      n_classes = best_class,
-                      Zp.names = input$covariables,
-                      use.two.step = TRUE,
-                      use.modal.assignment = FALSE,
-                      use.simple.cov = TRUE,
-                      incomplete = anyNA(
-                        tse_data[
-                          ,
-                          valid_vars,
-                          drop = FALSE
-                        ]
-                      ),
-                      rebase = "C1",
-                      verbose = FALSE
-                    )
-
-                  # ----------------------------------------------
-                  # Construction des profils comparables
-                  # poLCA / tseLCA
-                  # ----------------------------------------------
-
-                  tse_phi <-
-                    data_rv$three_step_model$
-                      measurement_model$
-                      fit0$
-                      mPhi
-
-                  po_phi_blocks <-
-                    lapply(
-                      seq_along(valid_vars),
-                      function(item_idx) {
-                        item_name <-
-                          valid_vars[item_idx]
-
-                        po_probs <-
-                          data_rv$best_model$
-                            probs[[item_name]]
-
-                        if (is.null(po_probs)) {
-                          po_probs <-
-                            data_rv$best_model$
-                              probs[[item_idx]]
-                        }
-
-                        if (is.null(po_probs)) {
-                          stop(
-                            paste(
-                              "Probabilités conditionnelles",
-                              "introuvables pour l'item",
-                              item_name
-                            )
-                          )
-                        }
-
-                        n_cat <- ncol(po_probs)
-
-                        if (
-                          is.null(n_cat) ||
-                            n_cat < 2L
-                        ) {
-                          stop(
-                            paste(
-                              "Nombre de catégories invalide",
-                              "pour l'item",
-                              item_name
-                            )
-                          )
-                        }
-
-                        if (n_cat == 2L) {
-                          # Pour un indicateur binaire,
-                          # mPhi représente P(Y = 1 | C).
-                          matrix(
-                            po_probs[, 2L],
-                            nrow = 1L
-                          )
-                        } else {
-                          # Pour un indicateur polytomique,
-                          # conserver toutes les probabilités.
-                          t(po_probs)
-                        }
-                      }
-                    )
-
-                  po_phi <-
-                    do.call(
-                      rbind,
-                      po_phi_blocks
-                    )
-
-                  if (
-                    nrow(po_phi) != nrow(tse_phi) ||
-                      ncol(po_phi) != ncol(tse_phi)
-                  ) {
-                    stop(
-                      paste(
-                        "Les profils poLCA et tseLCA",
-                        "n'ont pas les mêmes dimensions."
-                      )
-                    )
-                  }
-
-                  # ----------------------------------------------
-                  # Matrice des distances entre classes
-                  # ----------------------------------------------
-
-                  n_classes_match <-
-                    ncol(tse_phi)
-
-                  distance_matrix <-
-                    matrix(
-                      NA_real_,
-                      nrow = n_classes_match,
-                      ncol = n_classes_match
-                    )
-
-                  for (
-                    tse_class in
-                    seq_len(n_classes_match)
-                  ) {
-                    for (
-                      po_class in
-                      seq_len(n_classes_match)
-                    ) {
-                      distance_matrix[
-                        tse_class,
-                        po_class
-                      ] <- mean(
-                        (
-                          tse_phi[, tse_class] -
-                            po_phi[, po_class]
-                        )^2,
-                        na.rm = TRUE
-                      )
-                    }
-                  }
-
-                  # ----------------------------------------------
-                  # Appariement optimal des classes
-                  #
-                  # Programmation dynamique :
-                  # chaque classe tseLCA correspond exactement
-                  # à une classe poLCA.
-                  # ----------------------------------------------
-
-                  n <- n_classes_match
-
-                  if (n == 1L) {
-                    class_map <- 1L
-                  } else {
-                    n_states <-
-                      bitwShiftL(1L, n)
-
-                    dp <-
-                      rep(
-                        Inf,
-                        n_states
-                      )
-
-                    parent_mask <-
-                      rep(
-                        NA_integer_,
-                        n_states
-                      )
-
-                    parent_class <-
-                      rep(
-                        NA_integer_,
-                        n_states
-                      )
-
-                    dp[1L] <- 0
-
-                    for (
-                      mask in
-                      0:(n_states - 1L)
-                    ) {
-                      state_idx <-
-                        mask + 1L
-
-                      if (
-                        !is.finite(
-                          dp[state_idx]
-                        )
-                      ) {
-                        next
-                      }
-
-                      bits <-
-                        as.integer(
-                          intToBits(mask)
-                        )[seq_len(n)]
-
-                      tse_class <-
-                        sum(bits) + 1L
-
-                      if (
-                        tse_class > n
-                      ) {
-                        next
-                      }
-
-                      for (
-                        po_class in
-                        seq_len(n)
-                      ) {
-                        class_bit <-
-                          bitwShiftL(
-                            1L,
-                            po_class - 1L
-                          )
-
-                        if (
-                          bitwAnd(
-                            mask,
-                            class_bit
-                          ) == 0L
-                        ) {
-                          new_mask <-
-                            bitwOr(
-                              mask,
-                              class_bit
-                            )
-
-                          new_idx <-
-                            new_mask + 1L
-
-                          new_cost <-
-                            dp[state_idx] +
-                            distance_matrix[
-                              tse_class,
-                              po_class
-                            ]
-
-                          if (
-                            new_cost <
-                              dp[new_idx]
-                          ) {
-                            dp[new_idx] <-
-                              new_cost
-
-                            parent_mask[
-                              new_idx
-                            ] <- mask
-
-                            parent_class[
-                              new_idx
-                            ] <- po_class
-                          }
-                        }
-                      }
-                    }
-
-                    class_map <-
-                      integer(n)
-
-                    mask <-
-                      n_states - 1L
-
-                    for (
-                      tse_class in
-                      n:1L
-                    ) {
-                      state_idx <-
-                        mask + 1L
-
-                      po_class <-
-                        parent_class[
-                          state_idx
-                        ]
-
-                      if (
-                        is.na(po_class)
-                      ) {
-                        stop(
-                          paste(
-                            "Impossible de déterminer",
-                            "l'appariement des classes."
-                          )
-                        )
-                      }
-
-                      class_map[
-                        tse_class
-                      ] <- po_class
-
-                      mask <-
-                        parent_mask[
-                          state_idx
-                        ]
-                    }
-                  }
-
-                  names(class_map) <-
-                    paste0(
-                      "C",
-                      seq_len(n_classes_match)
-                    )
-
-                  data_rv$three_step_class_map <-
-                    class_map
-
-                  showNotification(
-                    paste(
-                      "Analyse en trois étapes",
-                      "terminée avec succès."
-                    ),
-                    type = "message"
-                  )
-                },
-                error = function(e) {
-                  data_rv$three_step_model <-
-                    NULL
-
-                  data_rv$three_step_class_map <-
-                    NULL
-
-                  showNotification(
-                    paste(
-                      "Erreur lors de l'analyse en trois étapes :",
-                      conditionMessage(e)
-                    ),
-                    type = "error",
-                    duration = NULL
-                  )
-                }
-              )
-            }
-          }
+          # Lot B : l'analyse des covariables n'est plus lancée ici. Elle
+          # s'exécute à la demande dans l'onglet Covariables, sur le modèle
+          # choisi par l'étudiant·e.
 
           showNotification(
             "Analyse terminée avec succès!",
@@ -2382,6 +2390,19 @@ server <- function(input, output, session) {
         }
       },
       error = function(e) {
+        data_rv$LCA_result <- NULL
+        data_rv$models <- list()
+        data_rv$best_model <- NULL
+        data_rv$bic_best_class <- NULL
+        data_rv$selected_class <- NULL
+        data_rv$fit_summary <- NULL
+        data_rv$three_step_model <- NULL
+        data_rv$three_step_class_map <- NULL
+        data_rv$three_step_info <- NULL
+        data_rv$analysis_data <- NULL
+        data_rv$analysis_vars <- NULL
+        data_rv$analysis_rows <- NULL
+        data_rv$missing_info <- NULL
         showNotification(
           paste(
             "Erreur lors de l'analyse:",
@@ -2397,9 +2418,7 @@ server <- function(input, output, session) {
 
     fit_data <- data_rv$fit_summary
 
-    admissible_idx <- which(
-      is.na(fit_data$DF) | fit_data$DF >= 0
-    )
+    admissible_idx <- admissible_fit_indices(fit_data)
 
     if (length(admissible_idx) == 0L) {
       return(
@@ -2463,48 +2482,62 @@ server <- function(input, output, session) {
     )
   })
 
-  output$fit_summary <- renderPrint({
+  # Lot C : tableau d'ajustement complet (critères d'information,
+  # entropie, plus petite classe, convergence)
+  output$fit_summary <- renderUI({
     req(data_rv$fit_summary)
-
-    fit_data <- data_rv$fit_summary
-
-    if (nrow(fit_data) == 0L) {
-      cat(
-        "Aucun modèle n'a été ajusté avec succès. ",
-        "Vérifiez les données et les paramètres.\n",
-        sep = ""
-      )
-      return(NULL)
+    fd <- data_rv$fit_summary
+    if (nrow(fd) == 0L) {
+      return(p("Aucun modèle n'a été ajusté avec succès. Vérifiez les données et les paramètres."))
     }
-
-    display_data <- fit_data
-
-    names(display_data) <- c(
-      "Classes",
-      "Log-vraisemblance",
-      "AIC",
-      "BIC",
-      "ddl"
+    adm <- admissible_fit_indices(fd)
+    crit <- c("AIC", "BIC", "saBIC", "CAIC", "AIC3")
+    best <- vapply(crit, function(cn) {
+      if (!length(adm)) return(NA_integer_)
+      fd$Classes[adm][which.min(fd[[cn]][adm])]
+    }, integer(1))
+    fmt_crit <- function(cn) {
+      v <- formatC(fd[[cn]], format = "f", digits = 1)
+      ifelse(fd$Classes == best[[cn]], paste0(v, " ★"), v)
+    }
+    conv <- ifelse(!is.na(fd$Iterations) & !is.na(fd$Limite) & fd$Iterations >= fd$Limite,
+                   "non (limite)", "oui")
+    display <- data.frame(
+      Classes = fd$Classes,
+      `Param.` = fd$Npar,
+      LL = formatC(fd$LogLik, format = "f", digits = 2),
+      AIC = fmt_crit("AIC"), BIC = fmt_crit("BIC"), saBIC = fmt_crit("saBIC"),
+      CAIC = fmt_crit("CAIC"), AIC3 = fmt_crit("AIC3"),
+      Entropie = ifelse(is.na(fd$Entropie), "—", formatC(fd$Entropie, format = "f", digits = 3)),
+      `Plus petite classe` = paste0(formatC(fd$PlusPetite, format = "f", digits = 1), " %"),
+      `Convergé` = conv,
+      check.names = FALSE
     )
+    n_obs <- data_rv$models[[1]]$N
+    pen <- c(AIC = 2, AIC3 = 3, saBIC = log((n_obs + 2) / 24), BIC = log(n_obs), CAIC = log(n_obs) + 1)
+    pen <- sort(pen)
+    mi <- data_rv$missing_info
 
-    display_data$`Log-vraisemblance` <- round(
-      display_data$`Log-vraisemblance`,
-      2
+    tagList(
+      lca_html_table(display, highlight = fd$Classes == suppressWarnings(as.integer(data_rv$bic_best_class))),
+      p(style = "font-size: 1rem;",
+        strong("Solution préférée par chaque critère : "),
+        paste0(crit, " : ", best, collapse = " · ")),
+      p(class = "text-muted", style = "font-size: 1rem;",
+        "★ = valeur minimale parmi les modèles admissibles; ligne surlignée = choix du BIC. ",
+        "Pénalité par paramètre avec N = ", n_obs, " : ",
+        paste0(names(pen), " ", formatC(pen, format = "f", digits = 2), collapse = " < "),
+        ". Plus la pénalité est forte, plus le critère favorise les solutions comportant peu de classes."),
+      if (!is.null(mi)) p(
+        style = "font-size: 1rem;",
+        "Observations analysées : ", mi$n_used, " sur ", mi$n_total,
+        if (mi$n_partial > 0L || mi$n_empty > 0L) paste0(
+          " (complètes : ", mi$n_complete,
+          "; partiellement incomplètes, conservées : ", mi$n_partial,
+          if (mi$n_empty > 0L) paste0("; sans aucune réponse, exclues : ", mi$n_empty) else "",
+          "). Les réponses manquantes sont traitées par maximum de vraisemblance (hypothèse MAR).")
+      )
     )
-
-    display_data$AIC <- round(display_data$AIC, 2)
-    display_data$BIC <- round(display_data$BIC, 2)
-
-    cat("Comparaison des modèles ajustés\n\n")
-
-    print(
-      display_data,
-      row.names = FALSE
-    )
-
-    saturated_models <- fit_data$Classes[
-      !is.na(fit_data$DF) & fit_data$DF == 0
-    ]
   })
 
   output$fit_indices_plot <- renderPlot({
@@ -2520,10 +2553,12 @@ server <- function(input, output, session) {
       )
     }
 
+    crit <- input$fit_plot_criteria
+    if (is.null(crit) || !length(crit)) crit <- c("AIC", "BIC")
     plot_data <- data.frame(
-      Classes = rep(fit_data$Classes, 2),
-      Indice = rep(c("AIC", "BIC"), each = nrow(fit_data)),
-      Valeur = c(fit_data$AIC, fit_data$BIC)
+      Classes = rep(fit_data$Classes, length(crit)),
+      Indice = factor(rep(crit, each = nrow(fit_data)), levels = crit),
+      Valeur = unlist(lapply(crit, function(cn) fit_data[[cn]]))
     )
 
     p <- ggplot(plot_data, aes(x = Classes, y = Valeur, color = Indice)) +
@@ -2537,10 +2572,10 @@ server <- function(input, output, session) {
         y = "Valeur de l'indice",
         color = "Indice"
       ) +
-      theme_minimal(base_size = 13) +
+      theme_minimal(base_size = 15) +
       theme(legend.position = "bottom")
 
-    if (!is.null(data_rv$bic_best_class)) {
+    if (!is.null(data_rv$bic_best_class) && "BIC" %in% crit) {
       highlight <- fit_data[
         fit_data$Classes == as.integer(data_rv$bic_best_class), ,
         drop = FALSE
@@ -2695,12 +2730,14 @@ server <- function(input, output, session) {
         card_header("Comment lire cette solution?"),
         card_body(
           p(
-            "Le modèle retenu selon le BIC comporte ",
+            "Le modèle interprété comporte ",
             strong(n_classes),
-            if (n_classes == 1) {
-              " classe latente."
+            if (n_classes == 1) " classe latente" else " classes latentes",
+            if (identical(as.character(n_classes), data_rv$bic_best_class)) {
+              " : c'est la solution retenue par le BIC."
             } else {
-              " classes latentes."
+              paste0(" : c'est votre choix; le BIC retenait la solution à ",
+                     data_rv$bic_best_class, " classes.")
             }
           ),
           p(
@@ -2959,7 +2996,7 @@ server <- function(input, output, session) {
 
     tryCatch(
       {
-        predictions <- predict(model)
+        predictions <- lca_predict(model)
 
         n_classes <- length(model$P)
         colnames(predictions) <- c(
@@ -2967,7 +3004,9 @@ server <- function(input, output, session) {
           "Classe_Prédite"
         )
 
-        predictions <- cbind(Observation = 1:nrow(predictions), predictions)
+        rows <- data_rv$analysis_rows
+        if (is.null(rows) || length(rows) != nrow(predictions)) rows <- seq_len(nrow(predictions))
+        predictions <- cbind(Observation = rows, predictions)
         predictions <- as.data.frame(predictions)
 
         for (i in 2:(n_classes + 1)) {
@@ -2975,7 +3014,7 @@ server <- function(input, output, session) {
         }
 
         if ("true_class" %in% colnames(data_rv$data)) {
-          predictions$Classe_Réelle <- data_rv$data$true_class
+          predictions$Classe_Réelle <- data_rv$data$true_class[rows]
         }
 
         dt <- datatable(
@@ -3008,7 +3047,7 @@ server <- function(input, output, session) {
 
     tryCatch(
       {
-        predictions <- predict(model)
+        predictions <- lca_predict(model)
 
         n_classes <- length(model$P)
 
@@ -3161,6 +3200,126 @@ server <- function(input, output, session) {
   })
 
 
+  # ------------------------------------------------------------------
+  # Lot C : probabilités postérieures moyennes (AvePP) et OCC
+  # ------------------------------------------------------------------
+  output$avepp_ui <- renderUI({
+    req(input$predictions_model, data_rv$models)
+    model <- data_rv$models[[input$predictions_model]]
+    req(model)
+    av <- lca_avepp(model)
+    if (is.null(av)) return(NULL)
+    K <- nrow(av$avepp)
+    display <- data.frame(`Classe modale` = paste("Classe", seq_len(K)), n = av$n, check.names = FALSE)
+    for (j in seq_len(K)) display[[paste("Pr moy. classe", j)]] <- formatC(av$avepp[, j], format = "f", digits = 3)
+    display$OCC <- formatC(av$occ, format = "f", digits = 1)
+    weak <- av$diag < 0.70 | av$occ < 5
+    card(
+      card_header("Probabilités postérieures moyennes par classe modale (AvePP)"),
+      card_body(
+        lca_html_table(display, highlight = weak),
+        p(style = "font-size: 1rem;",
+          "Chaque ligne regroupe les observations assignées à une classe et donne la moyenne de ",
+          "leurs probabilités postérieures pour chacune des classes. La diagonale indique à quel ",
+          "point ces observations appartiennent nettement à leur classe : on recherche des ",
+          "valeurs d'au moins ", strong("0,70"), ". La cote de classification correcte (OCC) ",
+          "compare cette netteté à ce que donnerait une assignation au hasard selon la taille ",
+          "des classes; une valeur d'au moins ", strong("5"), " est habituellement jugée ",
+          "satisfaisante (Nagin, 2005)."),
+        p(class = "text-muted", style = "font-size: 1rem;",
+          if (any(weak)) paste0("Lignes surlignées : classe(s) ",
+                                paste(which(weak), collapse = ", "),
+                                " sous l'un de ces repères. Les observations de ces classes sont souvent confondues avec d'autres.")
+          else "Toutes les classes atteignent les deux repères.")
+      )
+    )
+  })
+
+  # ------------------------------------------------------------------
+  # Lot C : données simulées — profils générateurs et profils estimés
+  # ------------------------------------------------------------------
+  output$truth_profiles_ui <- renderUI({
+    req(input$predictions_model, data_rv$models, data_rv$sim_info, data_rv$analysis_vars)
+    model <- data_rv$models[[input$predictions_model]]
+    req(model)
+    K <- lca_k(model)
+    K_true <- length(data_rv$sim_info$P)
+    if (K != K_true) {
+      return(card(card_header("Profils générateurs et profils estimés"),
+        card_body(p(style = "font-size: 1rem;",
+          "La comparaison des profils exige le même nombre de classes que la simulation (",
+          K_true, "). Sélectionnez le modèle à ", K_true, " classes."))))
+    }
+    vars <- data_rv$analysis_vars
+    map <- lca_align_to_truth(model, data_rv$sim_info$probs, vars)
+    if (is.null(map)) return(NULL)
+    item_idx <- as.integer(sub("^Y", "", vars))
+    rows <- list()
+    for (j in seq_along(vars)) {
+      est <- model$probs[[j]]; gen <- data_rv$sim_info$probs[[item_idx[j]]]
+      for (k in seq_len(K)) for (c in seq_len(min(ncol(est), ncol(gen)))) {
+        rows[[length(rows) + 1L]] <- data.frame(
+          Item = vars[j], Categorie = c, ClasseEst = k, ClasseGen = map[k],
+          Generatrice = gen[map[k], c], Estimee = est[k, c])
+      }
+    }
+    pr <- do.call(rbind, rows)
+    mad <- mean(abs(pr$Estimee - pr$Generatrice))
+    props <- data.frame(
+      `Classe estimée` = paste("Classe", seq_len(K)),
+      `Classe génératrice` = paste("Classe", map),
+      `Proportion génératrice` = formatC(data_rv$sim_info$P[map], format = "f", digits = 3),
+      `Proportion estimée` = formatC(model$P, format = "f", digits = 3),
+      check.names = FALSE
+    )
+    tagList(
+      card(
+        card_header("Profils générateurs et profils estimés (données simulées)"),
+        card_body(
+          p(style = "font-size: 1rem;",
+            "Les classes estimées sont appariées aux classes génératrices par la proximité de ",
+            "leurs profils (la numérotation des classes est arbitraire)."),
+          lca_html_table(props),
+          plotOutput("truth_profiles_plot", height = "420px"),
+          p(style = "font-size: 1rem;",
+            "Écart absolu moyen entre probabilités générées et estimées : ",
+            strong(formatC(mad, format = "f", digits = 3)), ". Chaque point est une probabilité ",
+            "conditionnelle (item × catégorie × classe); plus les points sont proches de la ",
+            "diagonale, mieux le modèle retrouve la structure qui a produit les données."),
+          p(class = "text-muted", style = "font-size: 1rem;",
+            "Même un modèle bien spécifié ne retrouve pas exactement les paramètres : l'écart ",
+            "reflète la variabilité d'échantillonnage. Il diminue lorsque N augmente.")
+        )
+      )
+    )
+  })
+
+  output$truth_profiles_plot <- renderPlot({
+    req(input$predictions_model, data_rv$models, data_rv$sim_info, data_rv$analysis_vars)
+    model <- data_rv$models[[input$predictions_model]]
+    req(model, lca_k(model) == length(data_rv$sim_info$P))
+    vars <- data_rv$analysis_vars
+    map <- lca_align_to_truth(model, data_rv$sim_info$probs, vars)
+    req(map)
+    item_idx <- as.integer(sub("^Y", "", vars))
+    pr <- do.call(rbind, lapply(seq_along(vars), function(j) {
+      est <- model$probs[[j]]; gen <- data_rv$sim_info$probs[[item_idx[j]]]
+      do.call(rbind, lapply(seq_len(lca_k(model)), function(k) {
+        nc <- min(ncol(est), ncol(gen))
+        data.frame(Generatrice = gen[map[k], seq_len(nc)], Estimee = est[k, seq_len(nc)],
+                   Classe = paste("Classe", k))
+      }))
+    }))
+    ggplot(pr, aes(x = Generatrice, y = Estimee, colour = Classe)) +
+      geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = "grey50") +
+      geom_point(size = 3, alpha = 0.8) +
+      coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+      labs(x = "Probabilité utilisée pour la simulation", y = "Probabilité estimée",
+           colour = "Classe estimée") +
+      theme_minimal(base_size = 16) +
+      theme(legend.position = "bottom")
+  })
+
   output$model_detail_output <- renderUI({
     req(input$model_detail_class, data_rv$models)
 
@@ -3298,18 +3457,19 @@ server <- function(input, output, session) {
       if (as.integer(input$model_detail_class) == 1) {
         data.frame(
           Classe = "Classe 1",
-          Probabilité = 1.0
+          Probabilité = "1.0000"
         )
       } else {
         data.frame(
           Classe = paste("Classe", 1:length(model$P)),
-          Probabilité = round(model$P, 4)
+          Probabilité = formatC(model$P, format = "f", digits = 4)
         )
       }
     },
     striped = TRUE,
     hover = TRUE,
-    bordered = TRUE
+    bordered = TRUE,
+    align = "lr"
   )
 
   output$class_sizes_table <- renderTable(
@@ -3321,15 +3481,15 @@ server <- function(input, output, session) {
         data.frame(
           Classe = "Classe 1",
           Effectif = model$N,
-          Pourcentage = 100
+          Pourcentage = "100.00"
         )
       } else if (!is.null(model$predclass)) {
         class_sizes <- table(model$predclass)
         class_pct <- prop.table(class_sizes) * 100
         data.frame(
-          Classe = names(class_sizes),
+          Classe = paste("Classe", names(class_sizes)),
           Effectif = as.vector(class_sizes),
-          Pourcentage = round(as.vector(class_pct), 2)
+          Pourcentage = formatC(as.vector(class_pct), format = "f", digits = 2)
         )
       } else {
         data.frame(
@@ -3341,7 +3501,8 @@ server <- function(input, output, session) {
     },
     striped = TRUE,
     hover = TRUE,
-    bordered = TRUE
+    bordered = TRUE,
+    align = "lrr"
   )
 
   output$model_technical_details <- renderPrint({
@@ -3395,76 +3556,24 @@ server <- function(input, output, session) {
       }
     }
 
-    if (
-      !is.null(data_rv$LCA_result) &&
-        "LCA" %in% names(data_rv$LCA_result)
-    ) {
-      comparison <- tryCatch(
-        anova(data_rv$LCA_result)$output,
-        error = function(e) NULL
-      )
-
-      if (!is.null(comparison) && "nclass" %in% names(comparison)) {
-        row_idx <- which(
-          comparison$nclass == as.integer(input$model_detail_class)
-        )
-
-        if (length(row_idx) == 1L) {
-          output_row <- comparison[row_idx, , drop = FALSE]
-
-          cat("\nInformations complémentaires:\n")
-
-          if (
-            "Rel.Entropy" %in% names(output_row) &&
-              !is.na(output_row$Rel.Entropy)
-          ) {
-            cat(
-              "Entropie relative:",
-              round(as.numeric(output_row$Rel.Entropy), 3),
-              "\n"
-            )
-          }
-
-          if (
-            "LMR" %in% names(output_row) &&
-              !is.na(output_row$LMR)
-          ) {
-            cat(
-              "Test LMR:",
-              round(as.numeric(output_row$LMR), 3),
-              "\n"
-            )
-          }
-
-          if (
-            "p" %in% names(output_row) &&
-              !is.na(output_row$p)
-          ) {
-            p_value <- as.numeric(output_row$p)
-
-            cat(
-              "p-value LMR:",
-              if (p_value < 0.0001) {
-                "< .0001"
-              } else {
-                sprintf("%.4f", p_value)
-              },
-              "\n"
-            )
-          }
-
-          if (
-            "Classes.size" %in% names(output_row) &&
-              !is.na(output_row$Classes.size)
-          ) {
-            cat(
-              "Taille des classes:",
-              as.character(output_row$Classes.size),
-              "\n"
-            )
-          }
-        }
-      }
+    # Informations complémentaires calculées par l'application (Lot A)
+    k_sel <- as.integer(input$model_detail_class)
+    cat("\nInformations complémentaires:\n")
+    if (k_sel > 1L) {
+      cat("Entropie relative:", round(lca_entropy(model), 3), "\n")
+    }
+    prev <- data_rv$models[[as.character(k_sel - 1L)]]
+    if (!is.null(prev)) {
+      lrt <- lca_lrt_approx(model, prev)
+      cat("Rapport de vraisemblance ajusté (approx. LMR) vs", k_sel - 1L, "classe(s):",
+          round(lrt$lr_adj, 3), "; ddl =", lrt$df,
+          "; p approx. =", lca_fmt_p(lrt$p), "\n")
+    }
+    sizes <- lca_modal_sizes(model)
+    cat("Effectifs modaux:", paste0("C", names(sizes), " = ", sizes, collapse = ", "), "\n")
+    mi <- data_rv$missing_info
+    if (!is.null(mi) && mi$n_partial > 0L) {
+      cat("Observations complètes (patrons, G², X²):", model$Nobs, "sur", model$N, "\n")
     }
   })
 
@@ -3490,10 +3599,8 @@ server <- function(input, output, session) {
     }
 
     if (input$viz_type == "barplot") {
-      plot(
-        data_rv$LCA_result,
-        nclass = as.integer(input$model_detail_class)
-      )
+      # Graphique en barres 3D de poLCA (plot.poLCA)
+      plot(data_rv$models[[input$model_detail_class]])
     } else {
       ggplot() +
         theme_void()
@@ -3714,8 +3821,20 @@ server <- function(input, output, session) {
         ),
         uiOutput("categories_input_ui"),
         numericInput("n_classes", "Nombre de classes latentes:", 3, min = 2, max = 10),
+        selectInput(
+          "sim_separation", "Séparation des classes :",
+          choices = c(
+            "Aléatoire (profils tirés au hasard)" = "random",
+            "Bien séparées" = "high",
+            "Moyennement séparées" = "medium",
+            "Peu séparées" = "low"
+          ),
+          selected = "random"
+        ),
         numericInput("n_covariates", "Nombre de covariables:", 0, min = 0, max = 10, step = 1),
         numericInput("pct_missing", "Pourcentage de données manquantes:", 0, min = 0, max = 50, step = 5),
+        numericInput("simulation_seed", "Graine de simulation :", 20261215,
+          min = 1, max = 2147483646, step = 1),
         actionButton("simulate_btn", "Simuler les données", class = "btn-primary")
       )
     } else if (input$data_source == "example") {
@@ -3729,7 +3848,9 @@ server <- function(input, output, session) {
             "Données valeurs (poLCA)" = "values",
             "Exemple 1 (poLCAExtra)" = "ex1.poLCA",
             "Exemple 2 (poLCAExtra)" = "ex2.poLCA"
-          )
+          ),
+          selectize = FALSE,
+          size = 7  # Afficher les sept jeux d'exemple sans defilement
         ),
         actionButton("load_example_btn", "Charger l'exemple", class = "btn-primary")
       )
@@ -3756,268 +3877,214 @@ server <- function(input, output, session) {
     }
   })
 
+  # ------------------------------------------------------------------
+  # Indépendance locale (Lot A) : diagnostics calculés par l'application
+  # ------------------------------------------------------------------
+  local_model_note <- function(k) {
+    div(
+      class = "alert alert-secondary",
+      style = "font-size: 1rem;",
+      icon("circle-info"),
+      " Modèle examiné : ", strong(paste(k, if (k == "1") "classe" else "classes")),
+      ". Pour en changer, utilisez le sélecteur de l'onglet ",
+      tags$em("Détails des modèles"), "."
+    )
+  }
+
   output$residual_patterns <- renderUI({
     req(input$model_detail_class, data_rv$models)
 
     model <- data_rv$models[[input$model_detail_class]]
 
     if (is.null(model)) {
-      return(
-        p("Veuillez sélectionner un modèle valide.")
-      )
+      return(p("Veuillez sélectionner un modèle valide."))
     }
 
-    tryCatch(
-      {
-        result <- poLCAExtra::poLCA.residual.pattern(
-          model,
-          nclass = as.integer(input$model_detail_class)
-        )
+    res <- tryCatch(lca_pattern_residuals(model), error = function(e) e)
+    if (inherits(res, "error") || is.null(res)) {
+      return(p("Impossible de calculer les résidus des patrons : ",
+               if (inherits(res, "error")) conditionMessage(res) else "aucun patron complet."))
+    }
 
-        result_text <- capture.output(
-          print(result)
-        )
+    tab <- res$table
+    sort_mode <- if (is.null(input$pattern_sort)) "freq" else input$pattern_sort
+    tab <- if (sort_mode == "z") tab[order(-abs(tab$z)), ] else tab[order(-tab$Observe), ]
+    n_show <- min(20L, nrow(tab))
+    shown <- tab[seq_len(n_show), , drop = FALSE]
+    flag <- abs(shown$z) > 1.96
+    display <- data.frame(
+      Patron = shown$Patron,
+      `Observé` = shown$Observe,
+      Attendu = formatC(shown$Attendu, format = "f", digits = 2),
+      z = formatC(shown$z, format = "f", digits = 2),
+      ` ` = ifelse(flag, "|z| > 1,96", ""),
+      check.names = FALSE
+    )
 
-        tagList(
-          card(
-            card_header("Résidus des patterns de réponse"),
-            card_body(
-              p(
-                "Le tableau compare les fréquences observées et attendues ",
-                "des patterns de réponse les plus fréquents."
-              ),
-              tags$pre(
-                style = paste0(
-                  "white-space: pre-wrap;",
-                  "font-size: 0.95rem;",
-                  "overflow-x: auto;"
-                ),
-                paste(result_text, collapse = "\n")
-              )
-            )
+    mi <- data_rv$missing_info
+    tagList(
+      local_model_note(input$model_detail_class),
+      card(
+        card_header("Résidus des patrons de réponse"),
+        card_body(
+          p(
+            "Chaque patron donne les réponses aux indicateurs dans l'ordre suivant : ",
+            strong(paste(res$items, collapse = " – ")),
+            " (codes 1, 2, ... des catégories). Les ", n_show, " patrons affichés sont ",
+            if (sort_mode == "z") "ceux dont le résidu |z| est le plus élevé." else "les plus fréquents."
           ),
-          card(
-            card_header("Comment lire ce diagnostic?"),
-            card_body(
-              p(
-                "La colonne z contient les résidus standardisés. ",
-                "Une valeur absolue élevée indique qu'un pattern de réponse ",
-                "est moins bien reproduit par le modèle."
-              ),
-              p(
-                strong("Repère pratique : "),
-                "des valeurs de |z| supérieures à 1,96 méritent une ",
-                "attention particulière."
-              ),
-              p(
-                class = "text-muted",
-                "Un pattern problématique isolé ne suffit toutefois pas ",
-                "à conclure que l'hypothèse d'indépendance locale est violée. ",
-                "Ce diagnostic doit être examiné avec les associations ",
-                "bivariées résiduelles."
-              )
-            )
+          lca_html_table(display, highlight = flag),
+          tags$ul(
+            style = "font-size: 1rem;",
+            tags$li("Observations complètes utilisées : ", res$n_complete,
+                    if (!is.null(mi) && mi$n_partial > 0L)
+                      paste0(" (", mi$n_partial, " observations incomplètes ne figurent pas dans ce tableau)")),
+            tags$li("Patrons observés : ", res$n_observed_patterns,
+                    " sur ", format(res$n_possible_patterns, big.mark = " "), " patrons possibles"),
+            tags$li("Part de la fréquence attendue couverte par les patrons observés : ",
+                    round(100 * res$expected_covered / res$n_complete, 1), " %")
+          ),
+          if (res$expected_covered / res$n_complete < 0.5) p(
+            class = "text-warning", style = "font-size: 1rem;",
+            icon("triangle-exclamation"),
+            " Les patrons possibles sont beaucoup plus nombreux que les observations : ",
+            "la plupart des patrons ne sont jamais observés et leurs fréquences attendues ",
+            "sont minuscules. Ce tableau est alors peu informatif; appuyez-vous surtout ",
+            "sur les résidus bivariés."
           )
         )
-      },
-      error = function(e) {
-        p(
-          "Impossible de calculer les résidus des patterns : ",
-          conditionMessage(e)
+      ),
+      card(
+        card_header("Comment lire ce diagnostic?"),
+        card_body(
+          p(
+            "La colonne z contient les résidus standardisés (observé - attendu) / √attendu. ",
+            "Une valeur absolue élevée indique qu'un patron de réponse est moins bien ",
+            "reproduit par le modèle."
+          ),
+          p(
+            strong("Repère pratique : "),
+            "les patrons dont |z| dépasse 1,96 sont surlignés."
+          ),
+          p(
+            class = "text-muted",
+            "Lorsque les patrons possibles sont nombreux par rapport à l'échantillon, la plupart ",
+            "ont de très petites fréquences attendues et les résidus deviennent instables. Avec de ",
+            "nombreux patrons examinés, le seuil de 1,96 n'est qu'un repère descriptif. Ce ",
+            "diagnostic se lit avec les résidus bivariés."
+          )
         )
-      }
+      )
     )
   })
 
   output$local_independence_bivariate <- renderUI({
-    req(input$model_detail_class, data_rv$models)
+    req(input$model_detail_class, data_rv$models, data_rv$analysis_data, data_rv$analysis_vars)
 
     model <- data_rv$models[[input$model_detail_class]]
 
     if (is.null(model)) {
-      return(
-        p("Veuillez sélectionner un modèle valide.")
+      return(p("Veuillez sélectionner un modèle valide."))
+    }
+
+    bvr <- tryCatch(
+      lca_bvr(model, data_rv$analysis_data, data_rv$analysis_vars),
+      error = function(e) e
+    )
+    if (inherits(bvr, "error")) {
+      return(p("Impossible de calculer les résidus bivariés : ", conditionMessage(bvr)))
+    }
+    if (is.null(bvr) || nrow(bvr) == 0L) {
+      return(p("Au moins deux indicateurs sont nécessaires."))
+    }
+
+    flag <- bvr$BVR > 3.84
+    n_flag <- sum(flag)
+    display <- data.frame(
+      Paire = bvr$Paire,
+      n = bvr$n,
+      `X²` = formatC(bvr$X2, format = "f", digits = 2),
+      ddl = bvr$ddl,
+      BVR = formatC(bvr$BVR, format = "f", digits = 2),
+      `p (approx.)` = lca_fmt_p(bvr$p),
+      check.names = FALSE
+    )
+
+    # Ajustement global du modèle (poLCA, observations complètes)
+    global_ui <- NULL
+    if (!is.null(model$Gsq) && is.finite(model$resid.df) && model$resid.df > 0) {
+      p_g2 <- stats::pchisq(model$Gsq, model$resid.df, lower.tail = FALSE)
+      sparse <- prod(vapply(model$probs, ncol, integer(1))) > model$Nobs / 5
+      global_ui <- card(
+        card_header("Ajustement global (pour mémoire)"),
+        card_body(
+          layout_column_wrap(
+            width = 1 / 3,
+            div(strong("G²"), p(round(model$Gsq, 2))),
+            div(strong("ddl"), p(model$resid.df)),
+            div(strong("p (khi-deux)"), p(lca_fmt_p(p_g2)))
+          ),
+          if (sparse) p(
+            class = "text-warning",
+            icon("triangle-exclamation"),
+            " Le nombre de patrons possibles est grand par rapport à l'échantillon : ",
+            "le tableau des patrons est clairsemé et cette valeur p n'est pas fiable. ",
+            "C'est précisément pourquoi on examine les paires d'indicateurs."
+          )
+        )
       )
     }
 
-    tryCatch(
-      {
-        model_cov <- model
-
-        model_cov$y <- apply(
-          model$y,
-          2,
-          function(x) {
-            if (is.factor(x)) {
-              as.integer(x)
-            } else {
-              as.numeric(x)
-            }
-          }
-        )
-
-        result <- poLCAExtra::poLCA.cov(model_cov)
-
-        global_ui <- NULL
-
-        if (!is.null(result$chisq) && length(result$chisq) >= 3L) {
-          chi_global <- as.numeric(result$chisq[1])
-          df_global <- as.numeric(result$chisq[2])
-          p_global <- as.numeric(result$chisq[3])
-
-          p_display <- if (p_global < 0.0001) {
-            "< .0001"
-          } else {
-            sprintf("%.4f", p_global)
-          }
-
-          global_ui <- card(
-            card_header("Diagnostic global"),
-            card_body(
-              layout_column_wrap(
-                width = 1 / 3,
-                div(
-                  strong("Chi carré"),
-                  p(round(chi_global, 3))
-                ),
-                div(
-                  strong("Degrés de liberté"),
-                  p(df_global)
-                ),
-                div(
-                  strong("p-value"),
-                  p(p_display)
-                )
-              )
-            )
-          )
-        }
-
-        if (is.null(result$stat) || NROW(result$stat) == 0L) {
-          return(
-            tagList(
-              global_ui,
-              p("Aucune statistique bivariée n'est disponible pour ce modèle.")
-            )
-          )
-        }
-
-        stat_raw <- as.data.frame(
-          result$stat,
-          stringsAsFactors = FALSE
-        )
-
-        stat_table <- data.frame(
-          Paire = as.character(stat_raw[["pair"]]),
-          Observé = round(as.numeric(stat_raw[["Observed"]]), 4),
-          Attendu = round(as.numeric(stat_raw[["Expected"]]), 4),
-          `Chi carré` = round(
-            as.numeric(stat_raw[["chisq"]]),
-            3
-          ),
-          p_num = as.numeric(stat_raw[["p"]]),
-          check.names = FALSE,
-          stringsAsFactors = FALSE
-        )
-
-        p_values <- stat_table$p_num
-
-        stat_table$p <- vapply(
-          p_values,
-          function(x) {
-            if (is.na(x)) {
-              return(NA_character_)
-            }
-
-            if (x < 0.0001) {
-              return("< .0001")
-            }
-
-            sprintf("%.4f", x)
-          },
-          character(1)
-        )
-
-        stat_table$p_num <- NULL
-
-        n_significant <- sum(
-          p_values < 0.05,
-          na.rm = TRUE
-        )
-
-        interpretation_ui <- if (n_significant == 0L) {
-          tagList(
-            p(
-              "Aucune paire d'indicateurs ne présente une association ",
-              "résiduelle statistiquement significative au seuil de 5 %."
-            ),
-            p(
-              strong("Lecture : "),
-              "ce diagnostic ne met pas en évidence de violation ",
-              "bivariée de l'indépendance locale."
-            )
-          )
-        } else {
-          tagList(
-            p(
-              n_significant,
-              " paire(s) d'indicateurs présente(nt) une association ",
-              "résiduelle statistiquement significative au seuil de 5 %."
-            ),
-            p(
-              strong("Lecture : "),
-              "ces paires méritent une attention particulière; elles ",
-              "suggèrent qu'une association subsiste après la prise en ",
-              "compte des classes latentes."
-            )
-          )
-        }
-
-        tagList(
-          global_ui,
-          card(
-            card_header("Associations résiduelles par paire"),
-            card_body(
-              tags$table(
-                class = "table table-striped table-hover table-bordered",
-                tags$thead(
-                  tags$tr(
-                    lapply(
-                      names(stat_table),
-                      tags$th
-                    )
-                  )
-                ),
-                tags$tbody(
-                  lapply(
-                    seq_len(nrow(stat_table)),
-                    function(i) {
-                      tags$tr(
-                        lapply(
-                          stat_table[i, ],
-                          tags$td
-                        )
-                      )
-                    }
-                  )
-                )
-              )
-            )
-          ),
-          card(
-            card_header("Interprétation"),
-            card_body(
-              interpretation_ui
-            )
-          )
-        )
-      },
-      error = function(e) {
+    interpretation_ui <- if (n_flag == 0L) {
+      p(
+        "Aucune paire d'indicateurs ne dépasse le repère BVR > 3,84. ",
+        strong("Lecture : "),
+        "ce diagnostic ne met pas en évidence d'association résiduelle marquée ",
+        "entre les indicateurs, une fois les classes prises en compte."
+      )
+    } else {
+      tagList(
         p(
-          "Impossible de calculer les associations bivariées : ",
-          conditionMessage(e)
+          n_flag, " paire(s) dépasse(nt) le repère BVR > 3,84 (lignes surlignées). ",
+          strong("Lecture : "),
+          "une association subsiste entre ces indicateurs après la prise en compte des ",
+          "classes. Le modèle ne l'explique pas entièrement."
+        ),
+        p(
+          "Pistes : ajouter une classe (si les autres critères le justifient), ",
+          "vérifier si les deux indicateurs mesurent presque la même chose, ",
+          "ou envisager un modèle qui autorise cette dépendance locale."
         )
-      }
+      )
+    }
+
+    tagList(
+      local_model_note(input$model_detail_class),
+      card(
+        card_header("Résidus bivariés (BVR) par paire d'indicateurs"),
+        card_body(
+          p(
+            "Pour chaque paire, le tableau croisé observé est comparé au tableau attendu ",
+            "sous le modèle. BVR = X² / ddl. Les paires sont classées de la plus forte ",
+            "à la plus faible association résiduelle."
+          ),
+          lca_html_table(display, highlight = flag)
+        )
+      ),
+      card(
+        card_header("Interprétation"),
+        card_body(
+          interpretation_ui,
+          p(
+            class = "text-muted",
+            "Le repère 3,84 correspond à la valeur critique d'un khi-deux à 1 ddl au seuil ",
+            "de 5 %. Comme les paramètres sont estimés sur les mêmes données et que plusieurs ",
+            "paires sont examinées, les valeurs p sont approximatives : lisez surtout le ",
+            "classement des paires et l'ordre de grandeur des BVR."
+          )
+        )
+      ),
+      global_ui
     )
   })
 
@@ -4025,7 +4092,8 @@ server <- function(input, output, session) {
   observe({
     if (length(data_rv$models) > 0) {
       model_choices <- names(data_rv$models)
-      names(model_choices) <- paste("Modèle à", model_choices, "classes")
+      names(model_choices) <- paste("Modèle à", model_choices,
+                                    ifelse(model_choices == "1", "classe", "classes"))
       selected_model <- data_rv$bic_best_class
 
       updateSelectInput(session, "model_detail_class", choices = model_choices, selected = selected_model)
@@ -4106,7 +4174,7 @@ server <- function(input, output, session) {
     if (classes1 != classes2 + 1L) {
       output$lrt_results <- renderPrint({
         cat(
-          "Le test LMR exige deux solutions adjacentes : ",
+          "Ce test exige deux solutions adjacentes : ",
           "k classes et k - 1 classes.\n",
           sep = ""
         )
@@ -4127,62 +4195,44 @@ server <- function(input, output, session) {
 
     tryCatch(
       {
-        result <- poLCAExtra::poLCA.lrt(model1, model2)
+        result <- lca_lrt_approx(model1, model2)
 
         output$lrt_results <- renderPrint({
           cat(
-            "Test ajusté de Lo-Mendell-Rubin\n\n",
+            "Test du rapport de vraisemblance ajusté (approximation de type LMR)\n\n",
             classes1, " ", classe_label(classes1),
             " vs ",
             classes2, " ", classe_label(classes2),
             "\n\n",
             sep = ""
           )
-
-          cat(
-            "Statistique LMR ajustée : ",
-            round(result$lmr, 3),
-            "\n",
-            sep = ""
-          )
-
-          cat(
-            "Degrés de liberté : ",
-            result$df,
-            "\n",
-            sep = ""
-          )
-
-          cat(
-            "p-value LMR : ",
-            if (result$lmr.p < 0.0001) {
-              "< .0001"
-            } else {
-              sprintf("%.4f", result$lmr.p)
-            },
-            "\n",
-            sep = ""
-          )
+          cat("Log-vraisemblances : ", round(model1$llik, 3), " vs ",
+              round(model2$llik, 3), "\n", sep = "")
+          cat("Rapport de vraisemblance 2(LL1 - LL0) : ", round(result$lr, 3), "\n", sep = "")
+          cat("Statistique ajustée (correction de Lo-Mendell-Rubin) : ",
+              round(result$lr_adj, 3), "\n", sep = "")
+          cat("Paramètres ajoutés (ddl) : ", result$df, "\n", sep = "")
+          cat("Valeur p approximative (khi-deux) : ", lca_fmt_p(result$p), "\n", sep = "")
         })
 
         output$lrt_interpretation <- renderUI({
-          if (result$lmr.p < 0.05) {
+          if (is.finite(result$p) && result$p < 0.05) {
             interpretation <- tagList(
               p(
                 strong("Interprétation : "),
                 "la solution à ",
                 strong(paste(classes1, classe_label(classes1))),
-                " améliore significativement l'ajustement par rapport ",
+                " semble améliorer l'ajustement par rapport ",
                 "à la solution à ",
                 strong(paste(classes2, classe_label(classes2))),
-                " selon le test LMR."
+                " selon cette approximation."
               )
             )
           } else {
             interpretation <- tagList(
               p(
                 strong("Interprétation : "),
-                "le test LMR ne fournit pas suffisamment d'éléments ",
+                "cette approximation ne fournit pas suffisamment d'éléments ",
                 "pour conclure que la solution à ",
                 strong(paste(classes1, classe_label(classes1))),
                 " améliore l'ajustement par rapport à la solution à ",
@@ -4194,6 +4244,17 @@ server <- function(input, output, session) {
 
           tagList(
             interpretation,
+            div(
+              class = "alert alert-warning",
+              style = "font-size: 1rem;",
+              strong("Pourquoi « approximatif »? "),
+              "Pour comparer K et K - 1 classes, la statistique du rapport de ",
+              "vraisemblance ne suit pas une loi du khi-deux : le modèle plus simple ",
+              "correspond à une valeur limite des paramètres du modèle plus complexe. ",
+              "Le véritable test de Lo-Mendell-Rubin utilise une autre loi de référence. ",
+              "La valeur p affichée ici n'est donc qu'un ordre de grandeur. ",
+              "Pour une valeur p fiable, utilisez le ", strong("BLRT"), "."
+            ),
             p(
               strong("À retenir : "),
               "ce résultat doit être considéré avec les critères ",
@@ -4206,7 +4267,7 @@ server <- function(input, output, session) {
       error = function(e) {
         output$lrt_results <- renderPrint({
           cat(
-            "Impossible d'exécuter le test LMR : ",
+            "Impossible d'exécuter le test : ",
             conditionMessage(e),
             "\n",
             sep = ""
@@ -4217,162 +4278,372 @@ server <- function(input, output, session) {
       }
     )
   })
-  output$r3step_results <- renderPrint({
-    req(
-      data_rv$three_step_model,
-      data_rv$three_step_class_map
-    )
+  # ==================================================================
+  # Lot B — Covariables : analyse en trois étapes à la demande
+  # ==================================================================
 
+  output$cov_selected_info <- renderUI({
+    covs <- input$covariables
+    if (is.null(covs) || length(covs) == 0L) {
+      div(class = "alert alert-warning", style = "font-size: 1rem;",
+          "Aucune covariable sélectionnée. Choisissez-les dans la barre latérale ",
+          "de l'onglet Analyse (variables numériques).")
+    } else {
+      p(style = "font-size: 1rem;", strong("Covariables : "), paste(covs, collapse = ", "))
+    }
+  })
+
+  # Modèles disponibles : au moins deux classes; par défaut, le modèle
+  # retenu dans l'onglet Interprétation.
+  observe({
+    req(length(data_rv$models) > 0)
+    ks <- names(data_rv$models)
+    ks <- ks[as.integer(ks) >= 2L]
+    if (length(ks) == 0L) {
+      updateSelectInput(session, "cov_model", choices = character(0))
+      return()
+    }
+    choices <- stats::setNames(ks, paste("Modèle à", ks, "classes"))
+    default <- data_rv$selected_class
+    if (is.null(default) || !(default %in% ks)) default <- data_rv$bic_best_class
+    if (is.null(default) || !(default %in% ks)) default <- ks[1]
+    updateSelectInput(session, "cov_model", choices = choices, selected = default)
+  })
+
+  output$cov_ref_ui <- renderUI({
+    req(input$cov_model)
+    K <- as.integer(input$cov_model)
+    selectInput("cov_ref", "Classe de référence :",
+                choices = stats::setNames(seq_len(K), paste("Classe", seq_len(K))),
+                selected = 1)
+  })
+
+  observeEvent(input$run_covariates, {
+    covs <- input$covariables
+    if (is.null(covs) || length(covs) == 0L) {
+      showNotification("Sélectionnez au moins une covariable (onglet Analyse).", type = "error")
+      return()
+    }
+    req(input$cov_model, data_rv$analysis_data, data_rv$analysis_vars)
+    if (!requireNamespace("tseLCA", quietly = TRUE)) {
+      showNotification("Le package tseLCA n'est pas installé sur ce serveur.", type = "error")
+      return()
+    }
+    model <- data_rv$models[[input$cov_model]]
+    req(model)
+    K <- lca_k(model)
+    vars <- data_rv$analysis_vars
+    se_type <- input$cov_se_type
+
+    tse_data <- data_rv$analysis_data[, c(vars, covs), drop = FALSE]
+    for (v in vars) {
+      x <- tse_data[[v]]
+      tse_data[[v]] <- if (is.factor(x)) as.integer(as.character(x)) - 1L else as.integer(x) - 1L
+    }
+    for (v in covs) tse_data[[v]] <- as.numeric(tse_data[[v]])
+
+    args <- list(
+      data = tse_data, Y.names = vars, n_classes = K, Zp.names = covs,
+      use.two.step = TRUE, use.modal.assignment = FALSE,
+      use.simple.cov = identical(se_type, "simple"),
+      incomplete = anyNA(tse_data[, vars, drop = FALSE]),
+      rebase = "C1", verbose = FALSE
+    )
+    # Étape 1 lancée à partir de la classification poLCA choisie, si la
+    # version installée de tseLCA le permet.
+    if ("startval" %in% names(formals(tseLCA::three_step))) {
+      args$startval <- as.integer(model$predclass)
+    }
+
+    warns <- character(0)
+    fit <- withProgress(message = "Analyse en trois étapes...", value = 0.3, {
+      tryCatch(
+        withCallingHandlers(
+          do.call(tseLCA::three_step, args),
+          warning = function(w) {
+            warns <<- c(warns, conditionMessage(w))
+            invokeRestart("muffleWarning")
+          }
+        ),
+        error = function(e) e
+      )
+    })
+
+    if (inherits(fit, "error")) {
+      data_rv$three_step_model <- NULL
+      data_rv$three_step_class_map <- NULL
+      data_rv$three_step_info <- NULL
+      showNotification(paste("Erreur lors de l'analyse en trois étapes :", conditionMessage(fit)),
+                       type = "error", duration = NULL)
+      return()
+    }
+
+    match <- tryCatch(
+      lca_match_tse(fit$measurement_model$fit0$mPhi, model, vars),
+      error = function(e) e
+    )
+    if (inherits(match, "error")) {
+      showNotification(paste("Impossible d'apparier les classes :", conditionMessage(match)),
+                       type = "error", duration = NULL)
+      return()
+    }
+
+    data_rv$three_step_model <- fit
+    data_rv$three_step_class_map <- match$map
+    data_rv$three_step_info <- list(
+      k = input$cov_model, covariates = covs, se_type = se_type,
+      warnings = unique(warns[!grepl("deprecated", warns, ignore.case = TRUE)]),
+      max_diff = match$max_diff,
+      startval = !is.null(args$startval),
+      n_used = sum(stats::complete.cases(tse_data[, covs, drop = FALSE]))
+    )
+    showNotification("Analyse en trois étapes terminée.", type = "message")
+  })
+
+  # Coefficients exprimés par rapport à la classe de référence choisie
+  cov_contrasts <- reactive({
+    req(data_rv$three_step_model, data_rv$three_step_class_map, data_rv$three_step_info)
     fit <- data_rv$three_step_model
-    class_map <- data_rv$three_step_class_map
+    info <- data_rv$three_step_info
+    K <- as.integer(info$k)
+    ref <- as.integer(if (is.null(input$cov_ref)) 1L else input$cov_ref)
+    if (is.na(ref) || ref > K) ref <- 1L
+    lca_cov_contrasts(fit$three_step, fit$three_step_vcov,
+                      data_rv$three_step_class_map, ref, info$covariates)
+  })
 
-    estimates <- fit$three_step
-    vcov_mat <- fit$three_step_vcov
-
-    if (is.null(estimates) || is.null(vcov_mat)) {
-      cat("Les résultats de l'analyse en trois étapes ne sont pas disponibles.\n")
-      return(NULL)
+  output$r3step_results <- renderUI({
+    req(data_rv$three_step_info)
+    info <- data_rv$three_step_info
+    if (!identical(info$k, input$cov_model)) {
+      return(div(class = "alert alert-secondary", style = "font-size: 1rem;",
+                 "Le modèle sélectionné a changé : cliquez sur ",
+                 strong("Estimer les effets des covariables"), "."))
     }
+    fit <- data_rv$three_step_model
+    res <- cov_contrasts()
+    ref <- as.integer(input$cov_ref)
 
-    # ------------------------------------------------------------
-    # Informations générales
-    # ------------------------------------------------------------
-
-    cat("Analyse en trois étapes des covariables\n")
-    cat("-----------------------------------------\n\n")
-
-    cat("Nombre de classes :", fit$n_classes, "\n")
-    cat("Estimateur :", fit$estimator, "\n")
-
-    if (!is.null(fit$llik)) {
-      cat("Log-vraisemblance :", round(fit$llik, 4), "\n")
-    }
-
-    if (!is.null(fit$AIC)) {
-      cat("AIC :", round(fit$AIC, 4), "\n")
-    }
-
-    if (!is.null(fit$BIC)) {
-      cat("BIC :", round(fit$BIC, 4), "\n")
-    }
-
-    if (!is.null(fit$entropy.R2)) {
-      cat(
-        "R² d'entropie ajusté :",
-        round(fit$entropy.R2, 4),
-        "\n"
-      )
-    }
-
-    cat("\n")
-
-    # ------------------------------------------------------------
-    # Classe de référence
-    # ------------------------------------------------------------
-
-    tse_reference <- 1L
-    po_reference <- unname(class_map[tse_reference])
-
-    cat(
-      "Classe de référence : classe",
-      po_reference,
-      "\n\n"
+    display <- data.frame(
+      Comparaison = res$Comparaison,
+      Paramètre = res$Parametre,
+      b = formatC(res$b, format = "f", digits = 3),
+      ES = formatC(res$ES, format = "f", digits = 3),
+      z = formatC(res$z, format = "f", digits = 2),
+      p = lca_fmt_p(res$p),
+      `Rapport de cotes` = ifelse(res$Parametre == "Constante", "—",
+                                  formatC(res$RC, format = "f", digits = 2)),
+      `IC 95 %` = ifelse(res$Parametre == "Constante", "—",
+                         paste0("[", formatC(res$RC_inf, format = "f", digits = 2), " ; ",
+                                formatC(res$RC_sup, format = "f", digits = 2), "]")),
+      check.names = FALSE
     )
+    flag <- res$Parametre != "Constante" & res$p < 0.05
 
-    # ------------------------------------------------------------
-    # Tableau des coefficients
-    # ------------------------------------------------------------
-
-    estimates <- as.matrix(estimates)
-
-    se_values <- sqrt(diag(vcov_mat))
-
-    if (length(se_values) != length(estimates)) {
-      cat(
-        "Impossible de construire le tableau des coefficients :",
-        "dimensions incompatibles.\n"
-      )
-      return(NULL)
+    effects <- res[res$Parametre != "Constante" & res$p < 0.05, ]
+    sentences <- if (nrow(effects) == 0L) {
+      p("Aucune covariable n'est associée de façon statistiquement significative (5 %) ",
+        "à l'appartenance à une classe plutôt qu'à la classe de référence.")
+    } else {
+      tags$ul(lapply(seq_len(nrow(effects)), function(i) {
+        e <- effects[i, ]
+        tags$li(
+          "Une augmentation d'une unité de ", strong(e$Parametre),
+          " multiplie par ",
+          strong(formatC(e$RC, format = "f", digits = 2)),
+          " la cote d'appartenir à la classe ", e$Cible,
+          " plutôt qu'à la classe ", ref,
+          if (e$RC < 1) " (la cote diminue)." else " (la cote augmente)."
+        )
+      }))
     }
 
-    se_matrix <- matrix(
-      se_values,
-      nrow = nrow(estimates),
-      ncol = ncol(estimates)
-    )
+    se_label <- if (identical(info$se_type, "simple")) {
+      "robustes simples (sans correction de l'étape 1)"
+    } else "corrigées pour l'incertitude de l'étape 1"
 
-    z_matrix <- estimates / se_matrix
-    p_matrix <- 2 * pnorm(abs(z_matrix), lower.tail = FALSE)
-
-    predictor_names <- rownames(estimates)
-
-    if (is.null(predictor_names)) {
-      predictor_names <- paste0(
-        "Paramètre ",
-        seq_len(nrow(estimates))
+    tagList(
+      card(
+        card_header(paste0("Effets des covariables — modèle à ", info$k,
+                           " classes, référence : classe ", ref)),
+        card_body(
+          tags$ul(
+            style = "font-size: 1rem;",
+            tags$li("Observations utilisées à l'étape 3 : ",
+                    if (length(fit$nobs) == 1L) fit$nobs else info$n_used,
+                    " (les observations sans valeur pour une covariable sont exclues)"),
+            tags$li("Estimateur : ", fit$estimator, "; erreurs standard ", se_label),
+            if (!is.null(fit$entropy.R2))
+              tags$li("R² d'entropie (ajusté pour les covariables) : ",
+                      formatC(fit$entropy.R2, format = "f", digits = 3)),
+            tags$li("Concordance des classes poLCA et tseLCA : écart maximal entre profils = ",
+                    formatC(info$max_diff, format = "f", digits = 3),
+                    if (info$max_diff > 0.05) " (écart notable : les deux estimations ne sont pas identiques)")
+          ),
+          lca_html_table(display, highlight = flag),
+          p(class = "text-muted", style = "font-size: 1rem;",
+            "b : coefficient du logit multinomial (log du rapport de cotes). ",
+            "Rapport de cotes = exp(b) : effet multiplicatif d'une augmentation d'une unité ",
+            "de la covariable sur la cote d'appartenir à la classe cible plutôt qu'à la ",
+            "classe de référence. Lignes surlignées : p < 0,05.")
+        )
+      ),
+      card(
+        card_header("Lecture des résultats"),
+        card_body(
+          style = "font-size: 1rem;",
+          sentences,
+          p(class = "text-muted",
+            "Une association entre une covariable et l'appartenance aux classes ne démontre ",
+            "pas un effet causal. Changer la classe de référence ne change pas le modèle : ",
+            "seules les comparaisons affichées changent.")
+        )
+      ),
+      if (length(info$warnings)) div(
+        class = "alert alert-warning", style = "font-size: 1rem;",
+        strong("Avertissements de tseLCA : "),
+        tags$ul(lapply(info$warnings, tags$li))
       )
+    )
+  })
+
+  # Probabilités d'appartenance prédites selon une covariable
+  output$cov_plot_ui <- renderUI({
+    req(data_rv$three_step_info, identical(data_rv$three_step_info$k, input$cov_model))
+    covs <- data_rv$three_step_info$covariates
+    card(
+      card_header("Probabilités d'appartenance prédites selon une covariable"),
+      card_body(
+        selectInput("cov_plot_var", "Covariable :", choices = covs, selected = covs[1]),
+        plotOutput("cov_prob_plot", height = "420px"),
+        p(class = "text-muted", style = "font-size: 1rem;",
+          "Courbes calculées à partir des coefficients de l'étape 3, les autres ",
+          "covariables étant fixées à leur moyenne. L'axe horizontal couvre les ",
+          "valeurs observées (du 5e au 95e centile).")
+      )
+    )
+  })
+
+  output$cov_prob_plot <- renderPlot({
+    req(data_rv$three_step_info, input$cov_plot_var)
+    info <- data_rv$three_step_info
+    res <- cov_contrasts()
+    K <- as.integer(info$k)
+    ref <- as.integer(input$cov_ref)
+    rows <- unique(res$Parametre)
+    G <- lca_cov_G(res, K, ref, rows)
+    cd <- data_rv$analysis_data[, info$covariates, drop = FALSE]
+    xv <- cd[[input$cov_plot_var]]
+    rng <- stats::quantile(xv, c(0.05, 0.95), na.rm = TRUE)
+    grid <- seq(rng[1], rng[2], length.out = 100)
+    Z <- matrix(colMeans(cd, na.rm = TRUE), nrow = length(grid), ncol = length(info$covariates),
+                byrow = TRUE, dimnames = list(NULL, info$covariates))
+    Z[, input$cov_plot_var] <- grid
+    Zfull <- cbind(Constante = 1, Z)[, rows, drop = FALSE]
+    pr <- lca_softmax_probs(Zfull, G)
+    df <- data.frame(x = rep(grid, K), Probabilite = as.vector(pr),
+                     Classe = factor(rep(paste("Classe", seq_len(K)), each = length(grid))))
+    ggplot(df, aes(x = x, y = Probabilite, colour = Classe)) +
+      geom_line(linewidth = 1.4) +
+      scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+      labs(x = input$cov_plot_var, y = "Probabilité d'appartenance prédite", colour = NULL) +
+      theme_minimal(base_size = 16) +
+      theme(legend.position = "bottom")
+  })
+
+  # Comparaison avec l'approche naïve
+  output$cov_naive_ui <- renderUI({
+    req(data_rv$three_step_info, isTRUE(input$cov_naive),
+        identical(data_rv$three_step_info$k, input$cov_model))
+    info <- data_rv$three_step_info
+    model <- data_rv$models[[info$k]]
+    ref <- as.integer(input$cov_ref)
+    naive <- tryCatch(
+      lca_naive_multinom(model$predclass,
+                         data_rv$analysis_data[, info$covariates, drop = FALSE], ref),
+      error = function(e) e)
+    if (inherits(naive, "error")) {
+      return(p("Approche naïve impossible : ", conditionMessage(naive)))
     }
-
-    results_list <- list()
-
-    for (j in seq_len(ncol(estimates))) {
-      tse_target <- j + 1L
-      po_target <- unname(class_map[tse_target])
-
-      comparison_label <- paste0(
-        "Classe ",
-        po_target,
-        " vs classe ",
-        po_reference
+    res <- cov_contrasts()
+    m <- merge(res[res$Parametre != "Constante", c("Cible", "Comparaison", "Parametre", "b", "ES")],
+               naive, by = c("Cible", "Parametre"))
+    if (nrow(m) == 0L) return(NULL)
+    m <- m[order(m$Cible, m$Parametre), ]
+    display <- data.frame(
+      Comparaison = m$Comparaison, Covariable = m$Parametre,
+      `b (trois étapes)` = formatC(m$b, format = "f", digits = 3),
+      `b (naïf)` = formatC(m$b_naif, format = "f", digits = 3),
+      `ES (trois étapes)` = formatC(m$ES, format = "f", digits = 3),
+      `ES (naïf)` = formatC(m$ES_naif, format = "f", digits = 3),
+      check.names = FALSE
+    )
+    card(
+      card_header("Comparaison avec l'approche naïve"),
+      card_body(
+        lca_html_table(display),
+        p(style = "font-size: 1rem;",
+          "L'approche naïve assigne chaque observation à sa classe modale, puis traite ",
+          "cette classe comme si elle était observée sans erreur. Les erreurs de ",
+          "classification diluent alors les associations : les coefficients naïfs sont ",
+          "généralement ", strong("plus proches de zéro"), " et leurs erreurs standard ",
+          "trop optimistes. L'écart est d'autant plus grand que l'entropie est faible."),
+        p(class = "text-muted", style = "font-size: 1rem;",
+          "Entropie relative du modèle : ", formatC(lca_entropy(model), format = "f", digits = 3), ".")
       )
+    )
+  })
 
-      block <- data.frame(
-        Comparaison = rep(comparison_label, nrow(estimates)),
-        Paramètre = predictor_names,
-        Estimate = estimates[, j],
-        Erreur_standard = se_matrix[, j],
-        z = z_matrix[, j],
-        p_num = p_matrix[, j],
-        stringsAsFactors = FALSE
-      )
-
-      results_list[[j]] <- block
+  # Données simulées : effets véritables des covariables
+  output$cov_truth_ui <- renderUI({
+    req(data_rv$three_step_info, data_rv$sim_info$b,
+        identical(data_rv$three_step_info$k, input$cov_model))
+    info <- data_rv$three_step_info
+    b_true <- data_rv$sim_info$b
+    K_true <- length(data_rv$sim_info$P)
+    K <- as.integer(info$k)
+    if (K != K_true) {
+      return(card(card_header("Comparaison avec les effets véritables"),
+                  card_body(p(style = "font-size: 1rem;",
+                    "Les données ont été simulées avec ", K_true, " classes; le modèle examiné en ",
+                    "comporte ", K, ". Les effets véritables ne peuvent pas être comparés classe à classe."))))
     }
-
-    results <- do.call(rbind, results_list)
-
-    results$Estimate <- round(results$Estimate, 4)
-    results$Erreur_standard <- round(results$Erreur_standard, 4)
-    results$z <- round(results$z, 4)
-
-    results$p <- ifelse(
-      results$p_num < 0.0001,
-      "< .0001",
-      sprintf("%.4f", results$p_num)
+    model <- data_rv$models[[info$k]]
+    rows_used <- data_rv$analysis_rows
+    true_cl <- as.integer(gsub("Classe", "", as.character(data_rv$data$true_class[rows_used])))
+    agree <- as.matrix(table(factor(model$predclass, levels = seq_len(K)),
+                             factor(true_cl, levels = seq_len(K))))
+    est_to_true <- lca_solve_assignment(-agree)        # classe estimée -> classe génératrice
+    rn <- c("Constante", paste0("X", seq_len(nrow(b_true) - 1L)))
+    Gtrue <- cbind(0, b_true); rownames(Gtrue) <- rn   # colonnes : classes génératrices
+    ref <- as.integer(input$cov_ref)
+    res <- cov_contrasts()
+    res <- res[res$Parametre %in% intersect(rn[-1], info$covariates), ]
+    if (nrow(res) == 0L) return(NULL)
+    res$vrai <- mapply(function(k, v) Gtrue[v, est_to_true[k]] - Gtrue[v, est_to_true[ref]],
+                       res$Cible, res$Parametre)
+    display <- data.frame(
+      Comparaison = res$Comparaison, Covariable = res$Parametre,
+      `Effet véritable` = formatC(res$vrai, format = "f", digits = 2),
+      `Estimation (trois étapes)` = formatC(res$b, format = "f", digits = 3),
+      `IC 95 % de b` = paste0("[", formatC(res$b - 1.96 * res$ES, format = "f", digits = 2), " ; ",
+                             formatC(res$b + 1.96 * res$ES, format = "f", digits = 2), "]"),
+      check.names = FALSE
     )
-
-    results$p_num <- NULL
-
-    rownames(results) <- NULL
-
-    print(
-      results,
-      row.names = FALSE,
-      right = FALSE
-    )
-
-    cat("\n")
-
-    cat(
-      "Les coefficients comparent chaque classe à la classe",
-      po_reference,
-      "de référence.\n"
-    )
-
-    cat(
-      "Un coefficient positif indique qu'une augmentation de la covariable",
-      "est associée à une probabilité relative plus élevée d'appartenir",
-      "à la classe correspondante plutôt qu'à la classe de référence.\n"
+    covered <- abs(res$b - res$vrai) <= 1.96 * res$ES
+    omitted <- setdiff(rn[-1], info$covariates)
+    card(
+      card_header("Comparaison avec les effets véritables (données simulées)"),
+      card_body(
+        lca_html_table(display, highlight = !covered),
+        p(style = "font-size: 1rem;",
+          sum(covered), " intervalle(s) de confiance sur ", length(covered),
+          " contiennent l'effet véritable (lignes surlignées : non couvert). Les classes ",
+          "estimées ont été appariées aux classes génératrices."),
+        if (length(omitted)) p(class = "text-warning", style = "font-size: 1rem;",
+          "Covariable(s) de la simulation non incluse(s) : ", paste(omitted, collapse = ", "),
+          ". Les effets estimés peuvent alors différer des effets véritables.")
+      )
     )
   })
 
@@ -4392,138 +4663,216 @@ server <- function(input, output, session) {
   })
 
   observeEvent(input$run_blrt, {
-    req(input$blrt_min_class, input$blrt_max_class, input$n_bootstrap, data_rv$data, input$formula_vars)
+    req(data_rv$LCA_result, data_rv$analysis_data, data_rv$analysis_vars)
+    req(input$blrt_min_class, input$blrt_max_class, input$n_bootstrap)
 
-    if (input$blrt_min_class >= input$blrt_max_class) {
-      showNotification("Le nombre minimum de classes doit être inférieur au nombre maximum.", type = "error")
+    min_class <- as.integer(input$blrt_min_class)
+    max_class <- as.integer(input$blrt_max_class)
+    n_reps <- as.integer(input$n_bootstrap)
+    n_boot_starts <- as.integer(if (is.null(input$blrt_starts)) 3L else input$blrt_starts)
+    stop_first <- isTRUE(input$blrt_stop_first)
+    fitted_k <- as.integer(names(data_rv$models))
+    if (is.na(min_class) || is.na(max_class) || min_class < 1L ||
+        min_class >= max_class || !all(min_class:max_class %in% fitted_k) ||
+        !is.finite(n_reps) || n_reps < 1L || !is.finite(n_boot_starts) || n_boot_starts < 1L) {
+      showNotification(
+        paste("Plage de classes ou réglages BLRT invalides. Les deux bornes doivent",
+              "correspondre à des solutions estimées (1 à", max(fitted_k), "classes)."),
+        type = "error")
       return(NULL)
     }
 
-    output$blrt_status <- renderUI({
-      div(
-        class = "d-flex align-items-center gap-2 my-3",
-        div(
-          class = "spinner-border",
-          role = "status",
-          tags$span(
-            class = "visually-hidden",
-            "Calcul en cours"
-          )
-        ),
-        div(
-          strong("BLRT en cours..."),
-          br(),
-          span(
-            "Les réplications bootstrap sont en cours de calcul."
-          )
-        )
-      )
-    })
+    # Capture isolée des modèles déjà estimés (ceux que l'étudiant·e
+    # consulte) et des données analysées. Le BLRT ne réestime pas les
+    # solutions observées : il simule sous chaque modèle à K classes.
+    models_snapshot <- lapply(
+      data_rv$models[as.character(min_class:max_class)],
+      function(m) list(P = m$P, probs = m$probs, llik = m$llik, npar = m$npar)
+    )
+    data_snapshot <- data_rv$analysis_data
+    vars_snapshot <- data_rv$analysis_vars
+    iterations_snapshot <- as.integer(input$max_iter)
+    seed_snapshot <- as.integer(input$analysis_seed)
+    progress_file <- tempfile("blrt_", fileext = ".txt")
 
+    # Un deuxième BLRT remplace le premier et ne doit jamais afficher
+    # une réponse issue d'une ancienne analyse.
+    blrt_job_id <<- blrt_job_id + 1L
+    job_id <- blrt_job_id
+    if (!is.null(blrt_process)) {
+      try(if (blrt_process$is_alive()) blrt_process$kill(), silent = TRUE)
+      blrt_process <<- NULL
+    }
+    output$blrt_interpretation <- renderUI(NULL)
     output$blrt_results <- renderPrint({
-      cat("Exécution du test BLRT pour les modèles de", input$blrt_min_class, "à", input$blrt_max_class, "classes\n")
-      cat("Nombre de réplications bootstrap:", input$n_bootstrap, "\n\n")
+      cat("BLRT en cours :", min_class, "à", max_class, "classes;",
+          n_reps, "réplications bootstrap;", n_boot_starts, "départ(s) par réplication.\n")
     })
 
-    future <- callr::r_bg(function(min_class, max_class, n_reps, formula_vars, data) {
-      library(poLCAExtra)
+    process <- tryCatch(
+      callr::r_bg(
+        function(worker, ...) worker(...),
+        args = list(
+          worker = lca_blrt_worker,
+          models = models_snapshot, data = data_snapshot, vars = vars_snapshot,
+          comparisons = min_class:(max_class - 1L), B = n_reps,
+          nrep_boot = n_boot_starts, maxiter = iterations_snapshot,
+          seed = seed_snapshot, stop_first = stop_first, alpha = 0.05,
+          progress_file = progress_file
+        )
+      ),
+      error = function(e) e
+    )
+    if (inherits(process, "error")) {
+      output$blrt_status <- renderUI(NULL)
+      output$blrt_results <- renderPrint({
+        cat("Impossible de démarrer le BLRT :", conditionMessage(process), "\n")
+      })
+      return(NULL)
+    }
+    blrt_process <<- process
 
-      formula_str <- paste("cbind(", paste(formula_vars, collapse = ", "), ") ~ 1")
-      formula_obj <- as.formula(formula_str)
-
-      out <- poLCA(
-        formula_obj,
-        nclass = min_class:max_class,
-        data = data
-      )
-
-      blrt_result <- poLCAExtra::poLCA.blrt(out,
-        nreps = as.integer(n_reps),
-        verbose = FALSE
-      )
-      return(blrt_result)
-    }, args = list(
-      min_class = input$blrt_min_class,
-      max_class = input$blrt_max_class,
-      n_reps = input$n_bootstrap,
-      formula_vars = input$formula_vars,
-      data = data_rv$data
-    ))
-
-    observe({
-      if (future$is_alive()) {
-        invalidateLater(1000)
-      } else {
-        blrt_result <- future$get_result()
+    local({
+      worker <- process
+      token <- job_id
+      started <- Sys.time()
+      watcher <- observe({
+        if (token != blrt_job_id) {
+          watcher$destroy()
+          return(invisible(NULL))
+        }
+        if (worker$is_alive()) {
+          prog <- if (file.exists(progress_file)) {
+            tryCatch(suppressWarnings(readLines(progress_file, warn = FALSE)),
+                     error = function(e) character(0))
+          } else character(0)
+          detail <- if (length(prog) == 1L) {
+            v <- as.integer(strsplit(prog, "|", fixed = TRUE)[[1]])
+            sprintf("Comparaison %d contre %d classes : réplication %d sur %d.", v[1], v[2], v[3], v[4])
+          } else "Démarrage..."
+          elapsed <- round(as.numeric(difftime(Sys.time(), started, units = "secs")))
+          output$blrt_status <- renderUI({
+            div(class = "d-flex align-items-center gap-2 my-3",
+                div(class = "spinner-border", role = "status",
+                    tags$span(class = "visually-hidden", "Calcul en cours")),
+                div(strong("BLRT en cours..."), br(),
+                    span(detail), br(),
+                    span(class = "text-muted", paste("Temps écoulé :", elapsed, "s"))))
+          })
+          invalidateLater(1000, session)
+          return(invisible(NULL))
+        }
+        result <- tryCatch(worker$get_result(), error = function(e) e)
+        watcher$destroy()
+        try(unlink(progress_file), silent = TRUE)
+        if (token != blrt_job_id) return(invisible(NULL))
+        blrt_process <<- NULL
         output$blrt_status <- renderUI(NULL)
-
-        output$blrt_results <- renderPrint({
-          cat(
-            "Test BLRT : solutions de ",
-            input$blrt_min_class,
-            " à ",
-            input$blrt_max_class,
-            " classes\n",
-            sep = ""
-          )
-
-          cat(
-            "Réplications bootstrap : ",
-            input$n_bootstrap,
-            "\n\n",
-            sep = ""
-          )
-
-          print(blrt_result)
-        })
-
-        output$blrt_interpretation <- renderUI({
-          tagList(
-            p(
-              "Chaque comparaison évalue si l'ajout d'une classe améliore ",
-              "suffisamment l'ajustement."
-            ),
-            p(
-              "Une petite p-value appuie la solution comportant une classe ",
-              "supplémentaire. Une p-value non significative ne fournit pas ",
-              "suffisamment d'éléments pour privilégier la solution plus complexe."
-            ),
-            p(
-              strong("À retenir : "),
-              "le BLRT complète les critères d'information; il ne doit pas ",
-              "déterminer à lui seul le nombre de classes."
+        if (inherits(result, "error")) {
+          error_text <- conditionMessage(result)
+          output$blrt_results <- renderPrint({
+            cat("Échec du calcul BLRT :", error_text, "\n")
+          })
+          output$blrt_interpretation <- renderUI(NULL)
+        } else {
+          res <- result
+          output$blrt_results <- renderPrint({
+            cat("Test du rapport de vraisemblance par bootstrap paramétrique (BLRT)\n")
+            cat("Réplications :", n_reps, "| départs par réplication :", n_boot_starts, "\n\n")
+            display <- data.frame(
+              Comparaison = paste(res$H1, "vs", res$H0),
+              LR = round(res$LR, 2),
+              `Param.` = res$Parametres,
+              `Moy. boot` = round(res$Moyenne_boot, 2),
+              `ET boot` = round(res$ET_boot, 2),
+              `Répl. valides` = res$B_valides,
+              p = ifelse(res$N_depasse == 0L,
+                         paste0("< ", formatC(1 / res$B_valides, format = "f", digits = 3)),
+                         lca_fmt_p(res$p, 3)),
+              check.names = FALSE
             )
-          )
-        })
-      }
+            print(display, row.names = FALSE)
+            if (any(res$N_depasse == 0L)) {
+              cat("\n« < 1/B » : aucune réplication n'a atteint le LR observé. Avec B réplications,",
+                  "la valeur p ne peut pas être estimée plus finement que 1/B.\n")
+            }
+            if (any(res$LR_negatifs > 0)) {
+              cat("\nRéplications où le modèle à K + 1 classes ajuste moins bien que celui à K",
+                  "classes (maximum local probable) :",
+                  paste0(res$LR_negatifs, collapse = ", "),
+                  "\nAugmentez le nombre de départs par réplication.\n")
+            }
+          })
+          output$blrt_interpretation <- renderUI({
+            nonsig <- which(res$p >= 0.05)
+            conclusion <- if (length(nonsig) == 0L) {
+              p(strong("Lecture : "), "chaque comparaison examinée appuie l'ajout d'une classe ",
+                "(p < 0,05) jusqu'à ", res$H1[nrow(res)], " classes. Élargissez la plage pour ",
+                "savoir où l'amélioration cesse d'être appuyée.")
+            } else {
+              r <- nonsig[1]
+              p(strong("Lecture : "), "la première comparaison non significative est ",
+                res$H1[r], " contre ", res$H0[r], " classes (p = ", lca_fmt_p(res$p[r], 3), "). ",
+                "Selon le BLRT, la solution à ", strong(paste(res$H0[r], if (res$H0[r] == 1) "classe" else "classes")),
+                " suffit.")
+            }
+            tagList(
+              conclusion,
+              p("Pour chaque comparaison, des données sont simulées sous le modèle à K classes, ",
+                "puis les modèles à K et K + 1 classes y sont réestimés. La valeur p est la ",
+                "proportion de réplications dont le rapport de vraisemblance atteint ou dépasse ",
+                "celui des données observées."),
+              if (stop_first) p(class = "text-muted",
+                "Le calcul s'arrête à la première comparaison non significative : les ",
+                "comparaisons suivantes ne sont pas calculées."),
+              p(strong("À retenir : "),
+                "interprétez le BLRT avec le BIC, la classification et le sens des classes.")
+            )
+          })
+        }
+      })
     })
   })
 
-  output$anova_results <- renderPrint({
-    req(data_rv$LCA_result)
+  # Tableau de comparaison des solutions (Lot A : calculé par l'application)
+  output$anova_results <- renderUI({
+    req(data_rv$LCA_result, data_rv$models)
 
     if (length(data_rv$models) <= 1) {
-      cat(
-        "Au moins deux modèles sont nécessaires pour comparer les solutions.\n"
-      )
-      return(NULL)
+      return(p("Au moins deux modèles sont nécessaires pour comparer les solutions."))
     }
 
-    tryCatch(
-      {
-        comparison_result <- anova(data_rv$LCA_result)
+    tab <- tryCatch(lca_compare_table(data_rv$models), error = function(e) e)
+    if (inherits(tab, "error")) {
+      return(p("Impossible d'effectuer la comparaison des solutions : ", conditionMessage(tab)))
+    }
 
-        cat("Comparaison successive des solutions :\n\n")
-        print(comparison_result)
-      },
-      error = function(e) {
-        cat(
-          "Impossible d'effectuer la comparaison des solutions : ",
-          conditionMessage(e),
-          "\n",
-          sep = ""
-        )
-      }
+    display <- data.frame(
+      Classes = tab$Classes,
+      `Param.` = tab$Parametres,
+      ddl = tab$ddl,
+      LL = formatC(tab$LL, format = "f", digits = 2),
+      AIC = formatC(tab$AIC, format = "f", digits = 2),
+      BIC = formatC(tab$BIC, format = "f", digits = 2),
+      Entropie = ifelse(is.na(tab$Entropie), "—", formatC(tab$Entropie, format = "f", digits = 3)),
+      `LR ajusté` = ifelse(is.na(tab$LR_ajuste), "—", formatC(tab$LR_ajuste, format = "f", digits = 2)),
+      `p approx.` = lca_fmt_p(tab$p_approx),
+      `Tailles modales` = tab$Tailles,
+      check.names = FALSE
+    )
+    best <- tab$Classes == suppressWarnings(as.integer(data_rv$bic_best_class))
+
+    tagList(
+      lca_html_table(display, highlight = best),
+      p(
+        class = "text-muted",
+        style = "font-size: 1rem;",
+        "Ligne surlignée : solution retenue par le BIC. ",
+        "LR ajusté et p approx. comparent chaque solution à celle qui comporte une classe ",
+        "de moins (approximation de type LMR; voir l'onglet ", tags$em("Test LMR (approché)"),
+        "). Les tailles modales sont les pourcentages d'observations assignées à chaque ",
+        "classe selon leur probabilité postérieure maximale."
+      )
     )
   })
 
@@ -4684,7 +5033,7 @@ server <- function(input, output, session) {
         "sont comparées entre elles."
       ),
       p(
-        "Une petite p-value indique que l'ajout d'une classe est appuyé ",
+        "Une petite p-value (approximative) indique que l'ajout d'une classe est appuyé ",
         "par cette comparaison. Une p-value non significative suggère ",
         "que l'ajout d'une classe n'apporte pas une amélioration ",
         "suffisamment nette selon ce test."

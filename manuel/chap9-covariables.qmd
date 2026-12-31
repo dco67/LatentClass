@@ -1,5 +1,21 @@
 # Relier des covariables aux classes
 
+```{r}
+#| include: false
+source("_common.R")
+fil <- charger("fil_rouge", calculer_fil_rouge)
+cv <- charger("covariables", calculer_covariables_fil_rouge)
+mc <- charger("mc_covariables", calculer_mc_covariables)
+m3 <- fil$models[["3"]]
+x1 <- function(d, k) d$b[d$Cible == k & d$Parametre == "X1"]
+x1es <- function(d, k) d$ES[d$Cible == k & d$Parametre == "X1"]
+# Valeurs obtenues dans LatentClass (onglet Covariables, tseLCA) pour le
+# fil rouge : modèle à 3 classes, référence 1, erreurs standard corrigées.
+tse <- data.frame(Cible = rep(2:3, each = 2), Parametre = rep(c("Constante", "X1"), 2),
+                  b = c(0.815, -0.885, -0.476, -1.061), ES = c(0.350, 0.174, 0.733, 0.275))
+tse_r2 <- 0.507; tse_ecart <- 0.002
+```
+
 Une fois les classes estimées et interprétées, une question apparaît naturellement : **quelles caractéristiques externes sont associées à ces profils?**
 
 On peut vouloir savoir si l'âge, le niveau de scolarité, une caractéristique familiale, une mesure antérieure ou toute autre variable externe diffère selon les classes. Cette étape permet de relier la structure latente à d'autres dimensions du problème de recherche.
@@ -52,18 +68,18 @@ Considérons deux observations classifiées dans la classe 2.
 La première possède les probabilités postérieures
 
 $$
-(0.03,\ 0.94,\ 0.03).
+(0{,}03,\ 0{,}94,\ 0{,}03).
 $$
 
 La deuxième possède
 
 $$
-(0.31,\ 0.36,\ 0.33).
+(0{,}31,\ 0{,}36,\ 0{,}33).
 $$
 
 La première est attribuée très nettement à la classe 2.
 
-La deuxième l'est uniquement parce que 0.36 est légèrement supérieur à 0.33 et 0.31.
+La deuxième l'est uniquement parce que 0,36 est légèrement supérieur à 0,33 et 0,31.
 
 Si l'on conserve seulement la classe modale, les deux observations deviennent identiques :
 
@@ -103,43 +119,8 @@ $$
 \text{association avec les covariables}.
 $$
 
-```{dot}
-//| label: fig-pipeline-trois-etapes
-//| fig-cap: "La logique des trois étapes : de l'estimation des classes à l'analyse des covariables."
-//| fig-align: center
-//| echo: false
-
-digraph {
-  graph [
-    layout = dot,
-    rankdir = LR,
-    nodesep = 0.5,
-    ranksep = 0.7,
-    fontname = "Arial",
-    splines = false
-  ]
-
-  node [
-    shape = box,
-    style = "rounded,filled",
-    fontname = "Arial",
-    fontsize = 14,
-    margin = "0.2,0.14"
-  ]
-
-  edge [
-    arrowsize = 0.9,
-    penwidth = 1.2
-  ]
-
-  A [label = "Indicateurs", fillcolor="#D9EDF7"]
-  B [label = "Classes latentes", fillcolor="#D6E9C6"]
-  C [label = "Incertitude de\nclassification", fillcolor="#FCF4D9"]
-  D [label = "Association avec\nles covariables", fillcolor="#F2DEDE"]
-
-  A -> B -> C -> D
-}
-```
+<!-- Diagramme : source dans diagrammes/fig-pipeline-trois-etapes.dot, image produite par « dot -Tpng -Gdpi=200 » -->
+![La logique des trois étapes : de l'estimation des classes à l'analyse des covariables.](images/fig-pipeline-trois-etapes.png){#fig-pipeline-trois-etapes fig-align="center" width="95%"}
 
 Les trois étapes ont des fonctions distinctes.
 
@@ -207,7 +188,7 @@ Cette équation ressemble à une régression multinomiale ordinaire, mais l'appr
 Supposons que la classe 1 soit la référence et que, pour la classe 2,
 
 $$
-\beta_2=0.45.
+\beta_2=0{,}45.
 $$
 
 Un coefficient positif indique que lorsque $X$ augmente, les chances relatives d'appartenir à la classe 2 plutôt qu'à la classe 1 augmentent.
@@ -215,7 +196,7 @@ Un coefficient positif indique que lorsque $X$ augmente, les chances relatives d
 Si
 
 $$
-\beta_2=-0.45,
+\beta_2=-0{,}45,
 $$
 
 elles diminuent.
@@ -239,30 +220,30 @@ $$
 Si
 
 $$
-\beta_c=0.45,
+\beta_c=0{,}45,
 $$
 
 alors
 
 $$
-\exp(0.45)\approx1.57.
+\exp(0{,}45)\approx1{,}57.
 $$
 
-Pour une augmentation d'une unité de $X$, les chances relatives d'appartenir à la classe $c$ plutôt qu'à la classe de référence sont alors multipliées par environ 1.57, toutes choses égales par ailleurs dans le modèle considéré.
+Pour une augmentation d'une unité de $X$, les chances relatives d'appartenir à la classe $c$ plutôt qu'à la classe de référence sont alors multipliées par environ 1,57, toutes choses égales par ailleurs dans le modèle considéré.
 
 Si
 
 $$
-\beta_c=-0.45,
+\beta_c=-0{,}45,
 $$
 
 on obtient
 
 $$
-\exp(-0.45)\approx0.64.
+\exp(-0{,}45)\approx0{,}64.
 $$
 
-Les chances relatives sont alors multipliées par environ 0.64.
+Les chances relatives sont alors multipliées par environ 0,64.
 
 Le rapport de chances est souvent plus intuitif que le coefficient logarithmique, mais il faut toujours conserver le contraste entre les deux classes dans son interprétation.
 
@@ -288,6 +269,8 @@ Une statistique de test peut être construite à partir du rapport entre le coef
 
 Une petite valeur de $p$ indique que les données fournissent des arguments contre l'absence d'association pour le contraste considéré.
 
+Dans l'approche en trois étapes, l'erreur-type doit aussi refléter le fait que les classes de l'étape 1 sont elles-mêmes estimées. Une erreur-type qui ignore cette source d'incertitude est trop petite, et les valeurs de $p$ correspondantes sont trop optimistes. C'est pourquoi LatentClass propose par défaut des erreurs standard **corrigées pour l'incertitude de l'étape 1**.
+
 Mais, comme toujours, la valeur de $p$ ne mesure ni l'importance substantielle de l'association ni la probabilité que l'hypothèse de recherche soit vraie.
 
 L'amplitude du coefficient, son incertitude et le contexte doivent être interprétés ensemble.
@@ -304,12 +287,14 @@ La classe 1 est utilisée comme référence.
 
 On étudie l'association avec une covariable $X$ représentant le nombre d'heures de travail rémunéré par semaine.
 
-Supposons que l'analyse fournisse :
+Supposons que l'analyse fournisse les valeurs fictives du @tbl-exemple-fictif.
 
 | Contraste | Coefficient | Erreur-type | $p$ |
 |:---|---:|---:|---:|
-| Classe 2 vs classe 1 | 0.06 | 0.02 | 0.003 |
-| Classe 3 vs classe 1 | 0.02 | 0.02 | 0.31 |
+| Classe 2 vs classe 1 | 0,06 | 0,02 | 0,003 |
+| Classe 3 vs classe 1 | 0,02 | 0,02 | 0,31 |
+
+: Exemple fictif : association entre les heures de travail rémunéré et les classes d'habitudes d'étude (référence : classe 1). {#tbl-exemple-fictif}
 
 ### Qu'est-ce que je regarde?
 
@@ -319,13 +304,13 @@ Des coefficients décrivant l'association entre les heures de travail rémunér�
 
 Pour le contraste classe 2 contre classe 1, le coefficient positif indique qu'un nombre plus élevé d'heures de travail est associé à des chances relatives plus élevées d'appartenir au profil d'étude principalement de dernière minute plutôt qu'au profil d'étude régulière et préparée.
 
-Le coefficient de 0.06 correspond à
+Le coefficient de 0,06 correspond à
 
 $$
-\exp(0.06)\approx1.06.
+\exp(0{,}06)\approx1{,}06.
 $$
 
-Chaque heure supplémentaire est donc associée à une multiplication d'environ 1.06 des chances relatives du contraste classe 2 contre classe 1, selon ce modèle.
+Chaque heure supplémentaire est donc associée à une multiplication d'environ 1,06 des chances relatives du contraste classe 2 contre classe 1, selon ce modèle.
 
 Pour la classe 3 contre la classe 1, l'association estimée est plus faible et la valeur de $p$ ne fournit pas d'argument convaincant contre un coefficient nul.
 
@@ -378,7 +363,7 @@ Dans ce cas, la classe modale ressemble beaucoup à une variable observée sans 
 Supposons maintenant que les classes se chevauchent fortement. De nombreuses observations possèdent des probabilités comme
 
 $$
-(0.45,\ 0.40,\ 0.15).
+(0{,}45,\ 0{,}40,\ 0{,}15).
 $$
 
 Une analyse naïve les force malgré tout dans une seule classe.
@@ -386,6 +371,79 @@ Une analyse naïve les force malgré tout dans une seule classe.
 Si l'incertitude de classification est liée à la covariable ou si les erreurs se répartissent différemment entre les classes, l'association estimée à partir des seules classes modales peut être déformée.
 
 L'approche en trois étapes cherche à conserver cette information plutôt que de faire comme si chaque attribution était certaine.
+
+Le mécanisme le plus courant est une **atténuation**. Lorsqu'une partie des observations est rangée dans la mauvaise classe, chaque classe modale devient un mélange de plusieurs classes réelles. Les classes modales se ressemblent donc davantage que les classes réelles, et leurs différences sur la covariable sont diluées : les coefficients naïfs sont tirés vers zéro. Leurs erreurs-types, elles, sont calculées comme si la classification était exacte; elles sont donc trop petites. L'analyse naïve combine ainsi un effet sous-estimé et une précision surestimée.
+
+La correction de @vermunt2010 procède en deux temps. On estime d'abord, à partir des probabilités postérieures, la matrice des erreurs de classification
+
+$$
+D_{ts} = P(\hat C = s \mid C = t),
+$$
+
+c'est-à-dire la probabilité qu'une observation de la classe réelle $t$ soit affectée à la classe modale $s$. On estime ensuite la régression multinomiale en traitant la classe modale comme une mesure imparfaite de la classe réelle :
+
+$$
+P(\hat C_i = s \mid X_i) = \sum_{t=1}^{K} P(C=t \mid X_i)\, D_{ts}.
+$$
+
+Les coefficients obtenus portent alors sur la classe latente elle-même, et non sur sa version modale.
+
+## Le fil rouge : l'atténuation en pratique
+
+Les données du fil rouge contiennent une covariable continue, X1, de moyenne nulle et d'écart-type 1. La simulation a fixé son effet : dans les deux contrastes avec la classe 1, chaque unité de X1 réduit le logit de 1, soit un rapport de cotes de $\exp(-1) \approx `r vm(exp(-1), 2)`$. Le @tbl-cov-fil-rouge compare cette valeur véritable aux estimations du modèle à trois classes, dans la numérotation des classes estimées par LatentClass.
+
+```{r}
+#| label: tbl-cov-fil-rouge
+#| tbl-cap: "Effet de X1 dans le fil rouge : valeur véritable, approche naïve et correction en trois étapes (modèle à trois classes, référence : classe 1). Entre parenthèses : erreur-type. Dernière colonne : résultat de l'onglet Covariables de LatentClass."
+f <- function(d, k) paste0(v(x1(d, k), 2), " (", v(x1es(d, k), 2), ")")
+d <- data.frame(Comparaison = c("Classe 2 vs classe 1", "Classe 3 vs classe 1"),
+                `Effet véritable` = v(c(x1(cv$vrai, 2), x1(cv$vrai, 3)), 2),
+                `Approche naïve` = c(f(cv$naif, 2), f(cv$naif, 3)),
+                `Trois étapes (calcul du manuel)` = c(f(cv$ml, 2), f(cv$ml, 3)),
+                check.names = FALSE)
+if (!is.null(tse)) d$`LatentClass (tseLCA)` <- c(f(tse, 2), f(tse, 3))
+knitr::kable(d, align = "lrrrr")
+```
+
+L'approche naïve retrouve le bon signe, mais elle divise l'effet à peu près par deux : `r v(x1(cv$naif, 2), 2)` et `r v(x1(cv$naif, 3), 2)` au lieu de −1. Ses erreurs-types, environ `r v(x1es(cv$naif, 2), 2)` et `r v(x1es(cv$naif, 3), 2)`, donnent l'impression d'une grande précision; les intervalles de confiance à 95 % correspondants excluent pourtant la valeur véritable.
+
+L'analyse en trois étapes de LatentClass ramène les coefficients à `r v(x1(tse, 2), 2)` et `r v(x1(tse, 3), 2)`, soit des rapports de cotes de `r v(exp(x1(tse, 2)), 2)` et `r v(exp(x1(tse, 3)), 2)`. Ses erreurs-types (`r v(x1es(tse, 2), 2)` et `r v(x1es(tse, 3), 2)`) sont deux à trois fois plus grandes que les erreurs naïves : elles reflètent honnêtement l'incertitude de classification, et les deux intervalles de confiance contiennent la valeur véritable. Rappelons que l'entropie relative de ce modèle n'est que de `r v(lca_entropy(m3), 2)` (chapitre 7) : c'est précisément dans cette situation que la correction compte le plus.
+
+::: {.callout-note title="Deux calculs de la même correction"}
+La colonne « Trois étapes (calcul du manuel) » a été obtenue par une implémentation autonome de la méthode ML de @vermunt2010, appliquée aux probabilités postérieures du modèle poLCA. LatentClass utilise la fonction `three_step()` du package `tseLCA`, qui réestime le modèle de mesure avant l'étape 3 et corrige les erreurs-types pour l'incertitude de cette estimation. Les coefficients des deux calculs sont proches; les erreurs-types de LatentClass sont un peu plus grandes parce que le calcul du manuel traite la matrice des erreurs de classification comme connue. C'est exactement la différence entre les deux options **Erreurs standard** de l'onglet.
+:::
+
+## Une expérience : l'atténuation selon la séparation
+
+```{r}
+#| include: false
+agg <- do.call(rbind, lapply(c("high", "medium", "low"), function(s) {
+  x <- mc[mc$sep == s, ]
+  data.frame(sep = s, R = length(unique(x$r)), ent = mean(x$entropie),
+             naif = mean(x$naif), ml = stats::median(x$ml),
+             cov_naif = mean(abs(x$naif + 1) <= 1.96 * x$es_naif),
+             cov_ml = mean(abs(x$ml + 1) <= 1.96 * x$es_ml))
+}))
+etiq <- c(high = "Élevée", medium = "Moyenne", low = "Faible")
+```
+
+Un seul échantillon peut être trompeur. Pour voir le phénomène de façon systématique, on a simulé 100 échantillons de `r nb(1000)` observations pour chacun des trois niveaux de séparation de LatentClass (chapitre 3), avec la même covariable et les mêmes effets véritables (−1 dans les deux contrastes). Chaque échantillon a été analysé avec un modèle à trois classes, puis par l'approche naïve et par la correction en trois étapes (calcul du manuel). Les échantillons où une classe modale restait vide, ce qui rend l'approche naïve impossible, ont été écartés; c'est le cas de `r 100 - agg$R[3]` échantillons sur 100 lorsque la séparation est faible.
+
+```{r}
+#| label: tbl-mc-covariables
+#| tbl-cap: "Effet de X1 (valeur véritable : −1) selon la séparation des classes. Moyenne sur les échantillons simulés et sur les deux contrastes; couverture : proportion des intervalles de confiance à 95 % qui contiennent la valeur véritable."
+d <- data.frame(Séparation = etiq[agg$sep], Échantillons = agg$R, `Entropie moyenne` = v(agg$ent, 2),
+                `b naïf` = v(agg$naif, 2), `b trois étapes (médiane)` = v(agg$ml, 2),
+                `Couverture naïve` = pct(agg$cov_naif, 0), `Couverture trois étapes` = pct(agg$cov_ml, 0),
+                check.names = FALSE, row.names = NULL)
+knitr::kable(d, align = "lrrrrrr")
+```
+
+Le @tbl-mc-covariables résume trois enseignements.
+
+- **L'atténuation naïve augmente à mesure que la séparation diminue.** Même avec des classes bien séparées (entropie moyenne de `r v(agg$ent[1], 2)`), le coefficient naïf moyen n'est que de `r v(agg$naif[1], 2)`, et seulement `r pct(agg$cov_naif[1], 0)` des intervalles naïfs contiennent la valeur véritable. Avec une séparation moyenne, le coefficient naïf tombe à `r v(agg$naif[2], 2)` et la couverture s'effondre à `r pct(agg$cov_naif[2], 0)` : l'analyse naïve affirme alors avec assurance un effet deux fois trop petit.
+- **La correction en trois étapes réduit fortement le biais**, avec des médianes de `r v(agg$ml[1], 2)` et `r v(agg$ml[2], 2)`. Sa couverture reste toutefois inférieure à 95 % (`r pct(agg$cov_ml[1], 0)` et `r pct(agg$cov_ml[2], 0)`), parce que le calcul du manuel ignore l'incertitude de l'étape 1 dans ses erreurs-types. C'est la raison d'être des erreurs standard corrigées que LatentClass propose par défaut.
+- **Avec une séparation faible, aucune méthode ne fonctionne.** Le coefficient corrigé médian n'est que de `r v(agg$ml[3], 2)`. Le chapitre 3 a montré que, dans cette situation, le BIC ne retrouve même pas les trois classes : les classes estimées ne correspondent plus aux classes réelles, et aucune correction ne peut relier une covariable à des classes que le modèle n'a pas su reconstituer. Une correction statistique ne remplace pas des indicateurs capables de distinguer les classes.
 
 ## Une bonne séparation reste donc importante
 
@@ -447,7 +505,7 @@ $$
 
 Si l'on choisissait plutôt la classe 3 comme référence, les coefficients seraient reformulés.
 
-Le modèle sous-jacent n'aurait pas changé; seuls les contrastes utilisés pour le présenter seraient différents.
+Le modèle sous-jacent n'aurait pas changé; seuls les contrastes utilisés pour le présenter seraient différents. Par exemple, le coefficient du contraste « classe 2 contre classe 3 » s'obtient simplement par différence : $\beta_{2\mid 3} = \beta_{2\mid 1} - \beta_{3\mid 1}$.
 
 Il est donc utile de choisir une référence qui facilite l'interprétation, mais il faut toujours la nommer explicitement.
 
@@ -469,12 +527,38 @@ La structure des classes est d'abord estimée à partir des indicateurs. L'incer
 
 L'application s'appuie pour cette étape sur la procédure `three_step()` du package `tseLCA`, qui met en œuvre les versions corrigées de l'approche en trois étapes développées ultérieurement pour tenir compte du biais introduit par l'incertitude de classification [@vermunt2010; @bakk2013; @asparouhov2014].
 
-![Sortie réelle de l'analyse en trois étapes dans l'onglet Analyse > Covariables de LatentClass. Ici, le modèle sélectionné comporte deux classes et la classe 2 sert de référence (plutôt que la classe 1 utilisée dans l'exemple hypothétique plus haut) : le principe de lecture reste identique.](images/chap9-onglet-covariables.png){#fig-onglet-covariables fig-align="center" width="80%"}
+![Onglet Analyse > Covariables de LatentClass pour le fil rouge : réglages et effets de X1 dans le modèle à trois classes (référence : classe 1).](images/chap9-onglet-covariables.png){#fig-onglet-covariables fig-align="center" width="85%"}
 
 Le résultat doit être lu comme une analyse de l'**association entre covariables et appartenance latente**, corrigée pour tenir compte de l'incertitude de classification selon cette procédure.
 
+L'onglet **Analyse > Covariables** fonctionne à la demande. Les covariables sont choisies dans la barre latérale de l'onglet Analyse, avant l'estimation des modèles; elles ne participent pas à la définition des classes. Dans l'onglet Covariables, on choisit ensuite :
+
+- le **modèle de classes latentes** à examiner (par défaut, celui de l'onglet Interprétation);
+- la **classe de référence**;
+- le type d'**erreurs standard** : corrigées pour l'incertitude de l'étape 1 (recommandé) ou robustes simples, plus rapides mais souvent trop petites;
+- la comparaison facultative avec l'**approche naïve**.
+
+Le bouton **Estimer les effets des covariables** lance l'analyse. Les résultats comprennent :
+
+- un tableau des coefficients $b$, de leurs erreurs-types, des statistiques $z$, des valeurs de $p$, des rapports de cotes $\exp(b)$ et de leurs intervalles de confiance à 95 %; les effets significatifs au seuil de 5 % sont surlignés;
+- une lecture en phrases des effets significatifs;
+- un graphique des **probabilités d'appartenance prédites** selon la valeur d'une covariable, qui montre l'ensemble des classes à la fois;
+- le tableau de comparaison avec l'approche naïve, si elle a été demandée;
+- pour des données simulées, une comparaison avec les **effets véritables**, après appariement des classes estimées aux classes génératrices;
+- les éventuels avertissements de `tseLCA`, et une ligne de **concordance** qui indique si la solution réestimée par `tseLCA` coïncide avec la solution poLCA retenue.
+
+La @fig-onglet-covariables montre ces résultats pour le fil rouge. L'écart maximal entre les profils poLCA et `tseLCA` n'est que de `r v(tse_ecart, 3)` : les deux estimations décrivent bien les mêmes classes. Le $R^2$ d'entropie, `r v(tse_r2, 3)`, est une version de l'entropie relative qui tient compte des covariables.
+
+![Probabilités d'appartenance prédites selon X1 dans le fil rouge. Quand X1 augmente, la classe 1 devient la plus probable; les deux autres classes deviennent moins fréquentes.](images/chap9-probabilites-predites.png){#fig-probabilites-predites fig-align="center" width="85%"}
+
+La @fig-probabilites-predites traduit les deux coefficients négatifs en une image plus parlante. Comme X1 réduit la cote des classes 2 et 3 par rapport à la classe 1, la probabilité d'appartenir à la classe 1 augmente avec X1, d'environ 0,07 à 0,60 sur l'étendue observée. Le graphique montre aussi ce que les coefficients ne disent pas directement : la classe 2 reste la plus probable pour la plupart des valeurs de X1.
+
+![Comparaisons offertes par l'onglet Covariables pour le fil rouge : approche naïve et effets véritables (données simulées).](images/chap9-comparaisons.png){#fig-comparaisons-covariables fig-align="center" width="85%"}
+
+Les deux derniers tableaux de l'onglet (@fig-comparaisons-covariables) reprennent les résultats du @tbl-cov-fil-rouge. Avec des données réelles, seul le premier est disponible; le second n'existe que pour des données simulées, dont on connaît les effets véritables.
+
 ::: {.callout-note title="Dans LatentClass"}
-Une covariable statistiquement associée à une classe ne devient pas un indicateur de cette classe et ne prouve pas une relation causale. Elle apporte une information externe sur la façon dont les probabilités d'appartenance varient selon les caractéristiques étudiées.
+Changer la classe de référence ne relance pas l'estimation : les contrastes sont recalculés à partir du même modèle, avec leurs erreurs-types. Le graphique des probabilités prédites, lui, ne dépend pas du tout de la référence. Une covariable statistiquement associée à une classe ne devient pas un indicateur de cette classe et ne prouve pas une relation causale. Elle apporte une information externe sur la façon dont les probabilités d'appartenance varient selon les caractéristiques étudiées.
 :::
 
 ## Une séquence de lecture dans LatentClass
@@ -485,9 +569,11 @@ Commencez par identifier la **classe de référence**.
 
 Pour chaque covariable, repérez ensuite le contraste concerné. Un coefficient n'a aucun sens sans savoir quelle classe est comparée à quelle autre.
 
-Examinez le signe et l'amplitude du coefficient, puis son erreur-type et la valeur de $p$.
+Examinez le signe et l'amplitude du coefficient, puis son erreur-type et la valeur de $p$. Vérifiez que les erreurs standard affichées sont bien les erreurs corrigées.
 
 Si l'interprétation en log-chances est peu intuitive, l'exponentiation du coefficient peut aider à raisonner en rapport de chances, à condition de conserver explicitement le contraste entre classes.
+
+Le graphique des probabilités prédites donne ensuite une vue d'ensemble : il montre comment la répartition entre toutes les classes évolue avec la covariable, sans passer par une classe de référence. Si vous avez demandé la comparaison naïve, notez l'écart entre les deux colonnes de coefficients : il mesure ce que l'incertitude de classification aurait coûté à une analyse sur les classes modales.
 
 Enfin, revenez à la question de recherche. Demandez-vous si vous décrivez une association ou si votre formulation glisse involontairement vers une affirmation causale.
 
@@ -509,11 +595,16 @@ Je peux déterminer si certaines caractéristiques externes sont associées à u
 
 Je ne peux pas considérer les classes comme parfaitement observées, utiliser la covariable pour redéfinir après coup la signification des profils, ni transformer une association en relation causale sans hypothèses supplémentaires.
 
+::: {.callout-warning title="Ne pas transformer une association externe en validation des classes"}
+L'approche en trois étapes corrige l'analyse des covariables pour tenir compte de l'incertitude de classification selon la méthode utilisée. Elle ne prouve pas que les classes soient naturelles, n'élimine pas les problèmes possibles de spécification du modèle initial et ne transforme pas les coefficients en effets causaux. Les résultats dépendent du nombre de classes et des profils retenus en amont.
+:::
+
 ## Erreurs fréquentes
 
 | Erreur | Pourquoi c'est un problème | Ce qu'il faut faire plutôt |
 |---|---|---|
-| Traiter la classe modale comme une variable observée sans erreur pour l'analyse des covariables | Deux personnes classifiées dans la même classe peuvent avoir des probabilités postérieures très différentes; l'incertitude disparaît si on ne garde que la classe modale | Utiliser l'approche en trois étapes, qui tient compte de l'incertitude de classification |
+| Traiter la classe modale comme une variable observée sans erreur pour l'analyse des covariables | Les erreurs de classification atténuent les coefficients et rendent leurs erreurs-types trop petites (dans le fil rouge, l'effet est divisé par deux) | Utiliser l'approche en trois étapes, qui tient compte de l'incertitude de classification |
+| Utiliser des erreurs standard qui ignorent l'incertitude de l'étape 1 | Les erreurs-types sont trop petites et les valeurs de $p$ trop optimistes | Préférer les erreurs standard corrigées |
 | Utiliser une covariable comme indicateur, ou l'inverse | Cela brouille la distinction entre ce qui définit les classes et ce qui leur est associé après coup | Se demander pour chaque variable si elle sert à construire les classes ou à les expliquer |
 | Interpréter un coefficient sans préciser la covariable, la classe comparée et la classe de référence | Le signe et l'amplitude d'un coefficient n'ont de sens que par rapport à un contraste précis | Toujours nommer explicitement les trois éléments avant d'interpréter un coefficient |
 | Confondre association statistique et causalité (« l'âge augmente la probabilité… ») | Une analyse de covariables répond à une question d'association, pas de causalité, sauf hypothèses supplémentaires beaucoup plus exigeantes | Préférer une formulation associative (« est associé à une probabilité relative plus élevée de… ») |
@@ -524,7 +615,7 @@ Je ne peux pas considérer les classes comme parfaitement observées, utiliser l
 
 Les indicateurs et les covariables jouent des rôles différents. Les indicateurs définissent la structure des classes; les covariables servent à étudier des caractéristiques externes associées à cette structure.
 
-Une analyse naïve fondée uniquement sur les classes modales ignore l'incertitude de classification. Deux personnes peuvent recevoir la même classe tout en ayant des probabilités postérieures très différentes.
+Une analyse naïve fondée uniquement sur les classes modales ignore l'incertitude de classification. Deux personnes peuvent recevoir la même classe tout en ayant des probabilités postérieures très différentes. Il en résulte des coefficients tirés vers zéro et des erreurs-types trop petites, d'autant plus que l'entropie est faible.
 
 L'approche en trois étapes sépare l'estimation de la structure latente, la caractérisation de l'erreur de classification et l'analyse des covariables. Elle permet ainsi d'étudier des associations externes tout en préservant davantage la structure des classes et en tenant compte de l'incertitude d'appartenance.
 
